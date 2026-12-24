@@ -4,7 +4,7 @@ Tags: leads, crm, whatsapp, email campaign, sms, bangladesh
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 26.12.24.1
+Stable tag: 26.12.24.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 * Modern responsive UI with local DataTables, local SweetAlert2, instant tab switching, and GitHub auto-updates.
 
 == Changelog ==
+
+= 26.12.24.2 =
+* Improvement: Updated About page to use the centralized Royal Hub Showcase client with 24h caching, offline fallback, live stats (26+ plugins, 13+ Laravel suites), promo banner support, and updated brand hero layout.
 
 = December 24, 2026 (26.12.24.1, 26.12.24) =
 * Fix: Restored clear dropdown chevron arrows on all select fields and DataTables length selector.

@@ -1,20 +1,20 @@
 {
-  "version": "26.12.24.1",
-  "homepage": "https://github.com/Royal-Technologies/Royal-Lead-Manager",
-  "download_url": "https://github.com/Royal-Technologies/Royal-Lead-Manager/releases/latest/download/royal-lead-manager.zip",
-  "requires": "6.0",
-  "tested": "6.7",
-  "requires_php": "7.4",
-  "banners": {
-    "low": "https://raw.githubusercontent.com/Royal-Technologies/Royal-Lead-Manager/main/assets/images/banner-772x250.png",
-    "high": "https://raw.githubusercontent.com/Royal-Technologies/Royal-Lead-Manager/main/assets/images/banner-1544x500.png"
-  },
-  "icons": {
-    "1x": "https://raw.githubusercontent.com/Royal-Technologies/Royal-Lead-Manager/main/assets/images/icon-128x128.png",
-    "2x": "https://raw.githubusercontent.com/Royal-Technologies/Royal-Lead-Manager/main/assets/images/icon-256x256.png"
-  },
-  "sections": {
-    "description": "Royal Lead Manager is a 100% free WordPress CRM and outreach plugin built by Royal Technologies for small businesses in Bangladesh. Manage leads, run rotating-template WhatsApp batches manually (no automation), track follow-ups, import/export CSV & Google Sheets, and run optional compliant Bulk Email and Bulk SMS (eSMS-compatible) campaigns.",
-    "changelog": "<h4>December 24, 2026 (26.12.24.1, 26.12.24)</h4><ul><li><strong>Fix:</strong> Restored clear SVG dropdown chevron arrows on all select fields and DataTables length selector (fixes missing arrow caused by CSS background shorthand).</li><li><strong>Fix:</strong> Widened the DataTables entries per page dropdown (min-width 76px, right padding 32px) so numbers never overlap the chevron.</li><li><strong>Improvement:</strong> Unified height (40px) across all inputs, selects, search boxes, and standard buttons across all screens, overriding WordPress core line-height/max-width quirks.</li><li><strong>Improvement:</strong> Moved top-level Lead Manager admin menu above Comments (position 24).</li><li><strong>Improvement:</strong> Polished DataTables pagination, filter actions layout, non-stretched flex form buttons, WhatsApp template spacing, dashboard status bar colors, and preserved newest-first default lead ordering.</li><li><strong>Feature:</strong> Initial public free release with lead CRUD, BD phone normalization, duplicate detection, status pipeline, and activity timeline.</li><li><strong>Feature:</strong> Today's WhatsApp Batch with rotating templates, manual wa.me links, and quick Sent / No WhatsApp / Replied / Skip actions.</li><li><strong>Feature:</strong> CSV import with column mapping, Google Sheets CSV URL import, and UTF-8 CSV export.</li><li><strong>Feature:</strong> Optional Bulk Email (WP-Cron throttle, signed unsubscribe, 3-fail auto-exclude) and Bulk SMS (eSMS-compatible drivers: Alpha SMS, MimSMS, BDWebs, GreenWeb, SMSQ, and Generic HTTP API).</li><li><strong>Feature:</strong> REST API (rlm/v1) with HMAC-hashed X-RLM-Key auth, rate limiting, and 7 endpoints.</li><li><strong>Feature:</strong> Modern responsive UI with instant tab switching, local DataTables, local SweetAlert2, GitHub auto-updater with banners/icons, and About/What's New spotlight.</li></ul>"
-  }
+    "version":  "26.12.24.2",
+    "homepage":  "https://github.com/Royal-Technologies/Royal-Lead-Manager",
+    "download_url":  "https://github.com/Royal-Technologies/Royal-Lead-Manager/releases/latest/download/royal-lead-manager.zip",
+    "requires":  "6.0",
+    "tested":  "6.7",
+    "requires_php":  "7.4",
+    "banners":  {
+                    "low":  "https://raw.githubusercontent.com/Royal-Technologies/Royal-Lead-Manager/main/assets/images/banner-772x250.png",
+                    "high":  "https://raw.githubusercontent.com/Royal-Technologies/Royal-Lead-Manager/main/assets/images/banner-1544x500.png"
+                },
+    "icons":  {
+                  "1x":  "https://raw.githubusercontent.com/Royal-Technologies/Royal-Lead-Manager/main/assets/images/icon-128x128.png",
+                  "2x":  "https://raw.githubusercontent.com/Royal-Technologies/Royal-Lead-Manager/main/assets/images/icon-256x256.png"
+              },
+    "sections":  {
+                     "description":  "Royal Lead Manager is a 100% free WordPress CRM and outreach plugin built by Royal Technologies for small businesses in Bangladesh. Manage leads, run rotating-template WhatsApp batches manually (no automation), track follow-ups, import/export CSV \u0026 Google Sheets, and run optional compliant Bulk Email and Bulk SMS (eSMS-compatible) campaigns.",
+                     "changelog":  "\u003ch4\u003eDecember 24, 2026 (26.12.24.1, 26.12.24)\u003c/h4\u003e\u003cul\u003e\u003cli\u003e\u003cstrong\u003eFix:\u003c/strong\u003e Restored clear SVG dropdown chevron arrows on all select fields and DataTables length selector (fixes missing arrow caused by CSS background shorthand).\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eFix:\u003c/strong\u003e Widened the DataTables entries per page dropdown (min-width 76px, right padding 32px) so numbers never overlap the chevron.\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eImprovement:\u003c/strong\u003e Unified height (40px) across all inputs, selects, search boxes, and standard buttons across all screens, overriding WordPress core line-height/max-width quirks.\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eImprovement:\u003c/strong\u003e Moved top-level Lead Manager admin menu above Comments (position 24).\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eImprovement:\u003c/strong\u003e Polished DataTables pagination, filter actions layout, non-stretched flex form buttons, WhatsApp template spacing, dashboard status bar colors, and preserved newest-first default lead ordering.\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eFeature:\u003c/strong\u003e Initial public free release with lead CRUD, BD phone normalization, duplicate detection, status pipeline, and activity timeline.\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eFeature:\u003c/strong\u003e Today\u0027s WhatsApp Batch with rotating templates, manual wa.me links, and quick Sent / No WhatsApp / Replied / Skip actions.\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eFeature:\u003c/strong\u003e CSV import with column mapping, Google Sheets CSV URL import, and UTF-8 CSV export.\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eFeature:\u003c/strong\u003e Optional Bulk Email (WP-Cron throttle, signed unsubscribe, 3-fail auto-exclude) and Bulk SMS (eSMS-compatible drivers: Alpha SMS, MimSMS, BDWebs, GreenWeb, SMSQ, and Generic HTTP API).\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eFeature:\u003c/strong\u003e REST API (rlm/v1) with HMAC-hashed X-RLM-Key auth, rate limiting, and 7 endpoints.\u003c/li\u003e\u003cli\u003e\u003cstrong\u003eFeature:\u003c/strong\u003e Modern responsive UI with instant tab switching, local DataTables, local SweetAlert2, GitHub auto-updater with banners/icons, and About/What\u0027s New spotlight.\u003c/li\u003e\u003c/ul\u003e"
+                 }
 }
