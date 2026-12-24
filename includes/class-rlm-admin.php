@@ -66,7 +66,7 @@ class RLM_Admin {
 			'royal-lead-manager',
 			array( __CLASS__, 'render_dashboard_page' ),
 			'dashicons-groups',
-			26
+			24
 		);
 
 		add_submenu_page( 'royal-lead-manager', __( 'Dashboard', 'royal-lead-manager' ), __( 'Dashboard', 'royal-lead-manager' ), $cap, 'royal-lead-manager', array( __CLASS__, 'render_dashboard_page' ) );

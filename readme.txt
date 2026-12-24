@@ -4,7 +4,7 @@ Tags: leads, crm, whatsapp, email campaign, sms, bangladesh
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 26.12.24
+Stable tag: 26.12.24.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,12 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 
 == Changelog ==
 
-= December 24, 2026 (26.12.24) =
+= December 24, 2026 (26.12.24.1, 26.12.24) =
+* Fix: Restored clear dropdown chevron arrows on all select fields and DataTables length selector.
+* Fix: Widened DataTables entries per page dropdown so numbers no longer collide with the arrow.
+* Improvement: Unified control height (40px) across all inputs, selects, search fields, and buttons; removed WordPress core select width/line-height conflicts.
+* Improvement: Moved Lead Manager admin menu directly above Comments (position 24).
+* Improvement: Polished DataTables controls/pagination, Export CSV placement, non-stretched flex buttons, dashboard status bar colors, lead detail WhatsApp template spacing, and default newest-first lead ordering.
 * Feature: Initial free release with lead CRUD, BD phone normalization, status pipeline, activity timeline, and KPI dashboard.
 * Feature: Daily WhatsApp batch with rotating templates, manual wa.me links, and quick actions.
 * Feature: CSV import with column mapping, Google Sheets CSV URL import, and UTF-8 BOM CSV export.

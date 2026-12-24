@@ -177,14 +177,16 @@ $assigned_user  = ! empty( $lead['assigned_to'] ) ? get_userdata( (int) $lead['a
 				<div class="rlm-card-header">
 					<h2><?php esc_html_e( 'WhatsApp Template Message', 'royal-lead-manager' ); ?></h2>
 				</div>
-				<div class="rlm-field">
-					<select id="rlm-detail-wa-tpl" class="rlm-select" data-phone="<?php echo esc_attr( RLM_Helpers::phone_to_international( $lead['phone'] ) ); ?>">
-						<?php foreach ( $wa_templates as $tpl ) : ?>
-							<option value="<?php echo esc_attr( RLM_Templates::render( $tpl['body'], $lead ) ); ?>"><?php echo esc_html( $tpl['name'] ); ?></option>
-						<?php endforeach; ?>
-					</select>
+				<div class="rlm-stack-form">
+					<div class="rlm-field">
+						<select id="rlm-detail-wa-tpl" class="rlm-select" data-phone="<?php echo esc_attr( RLM_Helpers::phone_to_international( $lead['phone'] ) ); ?>">
+							<?php foreach ( $wa_templates as $tpl ) : ?>
+								<option value="<?php echo esc_attr( RLM_Templates::render( $tpl['body'], $lead ) ); ?>"><?php echo esc_html( $tpl['name'] ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<textarea id="rlm-detail-wa-text" rows="6" class="rlm-textarea"><?php echo esc_textarea( $default_wa_msg ); ?></textarea>
 				</div>
-				<textarea id="rlm-detail-wa-text" rows="6" class="rlm-textarea"><?php echo esc_textarea( $default_wa_msg ); ?></textarea>
 			</section>
 		<?php endif; ?>
 	</aside>

@@ -71,7 +71,7 @@ $export_url   = wp_nonce_url(
 		<div class="rlm-filter-actions">
 			<button type="submit" class="rlm-btn rlm-btn-primary"><?php esc_html_e( 'Filter', 'royal-lead-manager' ); ?></button>
 			<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads' ) ); ?>" class="rlm-btn rlm-btn-ghost"><?php esc_html_e( 'Reset', 'royal-lead-manager' ); ?></a>
-			<a href="<?php echo esc_url( $export_url ); ?>" class="rlm-btn rlm-btn-outline">
+			<a href="<?php echo esc_url( $export_url ); ?>" class="rlm-btn rlm-btn-outline rlm-btn-export">
 				<span class="dashicons dashicons-download"></span>
 				<?php esc_html_e( 'Export CSV', 'royal-lead-manager' ); ?>
 			</a>
@@ -124,7 +124,7 @@ $export_url   = wp_nonce_url(
 		</div>
 
 		<div class="rlm-table-wrap">
-			<table class="rlm-datatable display nowrap" style="width:100%" data-page-length="25" data-order-col="6" data-order-dir="desc">
+			<table class="rlm-datatable display nowrap" style="width:100%" data-page-length="25">
 				<thead>
 					<tr>
 						<th class="rlm-col-check" data-orderable="false"><input type="checkbox" id="rlm-check-all" /></th>
@@ -177,18 +177,20 @@ $export_url   = wp_nonce_url(
 							</td>
 							<td><?php echo esc_html( ! empty( $lead['next_followup'] ) ? $lead['next_followup'] : '—' ); ?></td>
 							<td class="rlm-actions-cell">
-								<a href="<?php echo esc_url( RLM_Helpers::build_whatsapp_url( $lead['phone'] ) ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa" title="<?php esc_attr_e( 'Open WhatsApp', 'royal-lead-manager' ); ?>">
-									<span class="dashicons dashicons-format-chat"></span>
-								</a>
-								<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $lead['id'] ) ) ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'View', 'royal-lead-manager' ); ?>">
-									<span class="dashicons dashicons-visibility"></span>
-								</a>
-								<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'edit', 'id' => $lead['id'] ) ) ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'Edit', 'royal-lead-manager' ); ?>">
-									<span class="dashicons dashicons-edit"></span>
-								</a>
-								<button type="button" class="rlm-icon-btn rlm-icon-danger rlm-js-delete-lead" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>" title="<?php esc_attr_e( 'Delete', 'royal-lead-manager' ); ?>">
-									<span class="dashicons dashicons-trash"></span>
-								</button>
+								<div class="rlm-action-group">
+									<a href="<?php echo esc_url( RLM_Helpers::build_whatsapp_url( $lead['phone'] ) ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa" title="<?php esc_attr_e( 'Open WhatsApp', 'royal-lead-manager' ); ?>">
+										<span class="dashicons dashicons-format-chat"></span>
+									</a>
+									<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $lead['id'] ) ) ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'View', 'royal-lead-manager' ); ?>">
+										<span class="dashicons dashicons-visibility"></span>
+									</a>
+									<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'edit', 'id' => $lead['id'] ) ) ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'Edit', 'royal-lead-manager' ); ?>">
+										<span class="dashicons dashicons-edit"></span>
+									</a>
+									<button type="button" class="rlm-icon-btn rlm-icon-danger rlm-js-delete-lead" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>" title="<?php esc_attr_e( 'Delete', 'royal-lead-manager' ); ?>">
+										<span class="dashicons dashicons-trash"></span>
+									</button>
+								</div>
 							</td>
 						</tr>
 					<?php endforeach; ?>

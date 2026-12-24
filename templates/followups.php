@@ -80,23 +80,25 @@ $pills        = array(
 							</span>
 						</td>
 						<td class="rlm-actions-cell">
-							<a href="<?php echo esc_url( $wa_url ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa rlm-js-wa-prompt" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>" title="<?php esc_attr_e( 'WhatsApp', 'royal-lead-manager' ); ?>">
-								<span class="dashicons dashicons-format-chat"></span>
-							</a>
-							<?php if ( ! empty( $lead['email'] ) ) : ?>
-								<a href="mailto:<?php echo esc_attr( $lead['email'] ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'Email', 'royal-lead-manager' ); ?>">
-									<span class="dashicons dashicons-email"></span>
+							<div class="rlm-action-group">
+								<a href="<?php echo esc_url( $wa_url ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa rlm-js-wa-prompt" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>" title="<?php esc_attr_e( 'WhatsApp', 'royal-lead-manager' ); ?>">
+									<span class="dashicons dashicons-format-chat"></span>
 								</a>
-							<?php endif; ?>
-							<a href="tel:<?php echo esc_attr( $lead['phone'] ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'Call', 'royal-lead-manager' ); ?>">
-								<span class="dashicons dashicons-phone"></span>
-							</a>
-							<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-outline rlm-js-followup-done" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
-								<?php esc_html_e( 'Done', 'royal-lead-manager' ); ?>
-							</button>
-							<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-ghost rlm-js-followup-reschedule" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
-								<?php esc_html_e( 'Reschedule', 'royal-lead-manager' ); ?>
-							</button>
+								<?php if ( ! empty( $lead['email'] ) ) : ?>
+									<a href="mailto:<?php echo esc_attr( $lead['email'] ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'Email', 'royal-lead-manager' ); ?>">
+										<span class="dashicons dashicons-email"></span>
+									</a>
+								<?php endif; ?>
+								<a href="tel:<?php echo esc_attr( $lead['phone'] ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'Call', 'royal-lead-manager' ); ?>">
+									<span class="dashicons dashicons-phone"></span>
+								</a>
+								<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-outline rlm-js-followup-done" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
+									<?php esc_html_e( 'Done', 'royal-lead-manager' ); ?>
+								</button>
+								<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-ghost rlm-js-followup-reschedule" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
+									<?php esc_html_e( 'Reschedule', 'royal-lead-manager' ); ?>
+								</button>
+							</div>
 						</td>
 					</tr>
 				<?php endforeach; ?>

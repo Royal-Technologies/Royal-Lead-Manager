@@ -3,7 +3,7 @@
  * Plugin Name:       Royal Lead Manager
  * Plugin URI:        https://www.royaltechbd.com/royal-lead-manager
  * Description:       A modern, 100% free lead management and outreach plugin for small businesses in Bangladesh. Collect leads, send WhatsApp messages manually with rotating templates, track follow-ups, and run optional compliant Email and SMS campaigns.
- * Version:           26.12.24
+ * Version:           26.12.24.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Royal Technologies
@@ -28,7 +28,7 @@ if ( ! defined( 'RLM_VERSION' ) ) {
 			'version' => 'Version',
 		)
 	);
-	define( 'RLM_VERSION', ! empty( $rlm_header['version'] ) ? $rlm_header['version'] : '26.12.24' );
+	define( 'RLM_VERSION', ! empty( $rlm_header['version'] ) ? $rlm_header['version'] : '26.12.24.1' );
 }
 
 define( 'RLM_PLUGIN_FILE', __FILE__ );

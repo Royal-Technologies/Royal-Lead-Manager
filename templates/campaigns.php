@@ -134,12 +134,14 @@ $sms_price    = (float) RLM_Settings::get( 'sms_price', 0 );
 								<td><?php echo esc_html( (string) $rep['unsubscribed'] ); ?></td>
 								<td><?php echo esc_html( $c['throttle_per_hour'] . '/hr' ); ?></td>
 								<td class="rlm-actions-cell">
-									<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'campaigns', array( 'view' => $c['id'] ) ) ); ?>" class="rlm-btn rlm-btn-sm rlm-btn-outline"><?php esc_html_e( 'Report', 'royal-lead-manager' ); ?></a>
-									<?php if ( 'running' === $c['status'] ) : ?>
-										<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-ghost rlm-js-camp-status" data-id="<?php echo esc_attr( (string) $c['id'] ); ?>" data-status="paused"><?php esc_html_e( 'Pause', 'royal-lead-manager' ); ?></button>
-									<?php elseif ( 'paused' === $c['status'] ) : ?>
-										<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-primary-outline rlm-js-camp-status" data-id="<?php echo esc_attr( (string) $c['id'] ); ?>" data-status="running"><?php esc_html_e( 'Resume', 'royal-lead-manager' ); ?></button>
-									<?php endif; ?>
+									<div class="rlm-action-group">
+										<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'campaigns', array( 'view' => $c['id'] ) ) ); ?>" class="rlm-btn rlm-btn-sm rlm-btn-outline"><?php esc_html_e( 'Report', 'royal-lead-manager' ); ?></a>
+										<?php if ( 'running' === $c['status'] ) : ?>
+											<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-ghost rlm-js-camp-status" data-id="<?php echo esc_attr( (string) $c['id'] ); ?>" data-status="paused"><?php esc_html_e( 'Pause', 'royal-lead-manager' ); ?></button>
+										<?php elseif ( 'paused' === $c['status'] ) : ?>
+											<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-primary-outline rlm-js-camp-status" data-id="<?php echo esc_attr( (string) $c['id'] ); ?>" data-status="running"><?php esc_html_e( 'Resume', 'royal-lead-manager' ); ?></button>
+										<?php endif; ?>
+									</div>
 								</td>
 							</tr>
 						<?php endforeach; ?>

@@ -214,10 +214,12 @@ $export_url   = wp_nonce_url( add_query_arg( 'rlm_export', 'csv', admin_url( 'ad
 		</div>
 
 		<div class="rlm-tab-panel" data-panel="tab-export">
-			<p class="rlm-muted"><?php esc_html_e( 'Download all leads (including Bangla text formatted with UTF-8 BOM for Microsoft Excel). To export only a filtered subset, filter on the Leads screen and click Export CSV.', 'royal-lead-manager' ); ?></p>
-			<a href="<?php echo esc_url( $export_url ); ?>" class="rlm-btn rlm-btn-primary">
-				<span class="dashicons dashicons-download"></span> <?php esc_html_e( 'Download All Leads CSV', 'royal-lead-manager' ); ?>
-			</a>
+			<div class="rlm-stack-form rlm-export-panel">
+				<p class="rlm-muted"><?php esc_html_e( 'Download all leads (including Bangla text formatted with UTF-8 BOM for Microsoft Excel). To export only a filtered subset, filter on the Leads screen and click Export CSV.', 'royal-lead-manager' ); ?></p>
+				<a href="<?php echo esc_url( $export_url ); ?>" class="rlm-btn rlm-btn-primary">
+					<span class="dashicons dashicons-download"></span> <?php esc_html_e( 'Download All Leads CSV', 'royal-lead-manager' ); ?>
+				</a>
+			</div>
 		</div>
 	</section>
 <?php endif; ?>

@@ -96,8 +96,7 @@
 			var orderDir = $tbl.data('order-dir') || 'desc';
 			var opts = {
 				pageLength: pageLen,
-				responsive: true,
-				scrollX: true,
+				order: [],
 				language: {
 					search: '',
 					searchPlaceholder: i18n.searchPlaceholder || 'Quick search...'

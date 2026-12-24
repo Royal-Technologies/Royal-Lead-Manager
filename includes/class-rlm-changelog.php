@@ -22,6 +22,32 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.24.1',
+				'date'    => '2026-12-24',
+				'changes' => array(
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Restored visible SVG dropdown chevron arrows on all select fields and the DataTables entries per page selector.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Widened the DataTables entries per page dropdown (min-width 76px, right padding 32px) so values never overlap the arrow.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Improvement',
+						'text' => __( 'Unified control height (40px) across all inputs, selects, search inputs, and buttons across every screen, fixing WordPress core line-height and max-width overrides.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Improvement',
+						'text' => __( 'Moved the top-level Lead Manager admin menu directly above Comments (position 24).', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Improvement',
+						'text' => __( 'Polished DataTables controls and pagination, filter bar actions layout, flex form button widths, dashboard status bar colors, WhatsApp template card spacing, action button grouping, and default newest-first lead ordering.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.24',
 				'date'    => '2026-12-24',
 				'changes' => array(
