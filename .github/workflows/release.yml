@@ -1,0 +1,72 @@
+name: Build & Release WordPress Plugin
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract Plugin Version
+        id: get_version
+        run: |
+          VERSION=$(grep -i "Version:" royal-lead-manager.php | head -1 | sed -E 's/.*[Vv]ersion:[[:space:]]*//' | tr -d '\r\n ')
+          echo "Detected version: $VERSION"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+          if [ -n "$GITHUB_REF_NAME" ] && [[ "$GITHUB_REF_NAME" == v* ]]; then
+            echo "tag=$GITHUB_REF_NAME" >> $GITHUB_OUTPUT
+          else
+            echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Package Plugin (WordPress Standard Structure)
+        run: |
+          mkdir -p build_dir/royal-lead-manager
+
+          rsync -av --exclude='.git*' \
+                    --exclude='.github*' \
+                    --exclude='build_dir' \
+                    --exclude='dist' \
+                    --exclude='package' \
+                    --exclude='scratch' \
+                    --exclude='tests' \
+                    --exclude='AGENTS.md' \
+                    --exclude='GEMINI.md' \
+                    --exclude='INSTRUCTIONS.md' \
+                    --exclude='.agents*' \
+                    --exclude='*.zip' \
+                    --exclude='*.bat' \
+                    --exclude='*.env*' \
+                    --exclude='*.log' \
+                    --exclude='*.sql' \
+                    ./ build_dir/royal-lead-manager/
+
+          cd build_dir
+          zip -r ../royal-lead-manager.zip royal-lead-manager/
+          cd ..
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.get_version.outputs.tag }}
+          name: Royal Lead Manager v${{ steps.get_version.outputs.version }}
+          files: royal-lead-manager.zip
+          make_latest: true
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

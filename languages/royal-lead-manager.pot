@@ -1,0 +1,1989 @@
+# Copyright (C) 2026 Royal Technologies
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Royal Lead Manager 26.12.24\n"
+"Report-Msgid-Bugs-To: https://www.royaltechbd.com/\n"
+"POT-Creation-Date: 2026-12-24 11:30+0600\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language-Team: Royal Technologies <info@royaltechbd.com>\n"
+"X-Domain: royal-lead-manager\n"
+
+#: templates/batch.php:43
+msgid "%1$d / %2$d completed"
+msgstr ""
+
+#: templates/batch.php:53
+msgid "%d \"New\" leads remaining"
+msgstr ""
+
+#: templates/leads.php:119
+msgid "%d lead(s) found"
+msgstr ""
+
+#: includes/class-rlm-admin.php:324
+msgid "%d lead(s) processed successfully."
+msgstr ""
+
+#: templates/dashboard.php:70
+msgid "%d overdue"
+msgstr ""
+
+#: templates/import.php:44
+msgid "%d rows detected"
+msgstr ""
+
+#: templates/dashboard.php:127
+msgid "%d total events"
+msgstr ""
+
+#: templates/dashboard.php:83
+msgid "%d unknown"
+msgstr ""
+
+#: templates/templates.php:79
+msgid "+ New"
+msgstr ""
+
+#: templates/dashboard.php:73
+msgid "0 overdue"
+msgstr ""
+
+#: templates/about.php:40
+msgid "100% Free Plugin"
+msgstr ""
+
+#: includes/class-rlm-updater.php:726
+msgid "A modern, 100% free lead management and outreach plugin for small businesses in Bangladesh by Royal Technologies."
+msgstr ""
+
+#: templates/settings.php:169
+msgid "API Endpoint URL"
+msgstr ""
+
+#: templates/settings.php:142
+msgid "API Key / Token / Password"
+msgstr ""
+
+#: includes/class-rlm-admin.php:80
+msgid "About & Updates"
+msgstr ""
+
+#: includes/class-rlm-admin.php:80 includes/class-rlm-admin.php:978 templates/layout-header.php:49
+msgid "About & What's New"
+msgstr ""
+
+#: templates/about.php:20
+msgid "About Royal Technologies"
+msgstr ""
+
+#: templates/campaigns.php:117 templates/leads.php:138
+msgid "Actions"
+msgstr ""
+
+#: templates/settings.php:225
+msgid "Active API Key"
+msgstr ""
+
+#: templates/lead-detail.php:94
+msgid "Activity Timeline"
+msgstr ""
+
+#: includes/class-rlm-api.php:318
+msgid "Activity body is required."
+msgstr ""
+
+#: templates/layout-header.php:79
+msgid "Add Lead"
+msgstr ""
+
+#: includes/class-rlm-admin.php:801 templates/lead-form.php:26
+msgid "Add New Lead"
+msgstr ""
+
+#: templates/settings.php:247
+msgid "Add activity entry"
+msgstr ""
+
+#: templates/import.php:137
+msgid "Added"
+msgstr ""
+
+#: templates/about.php:69 templates/import.php:23 templates/lead-detail.php:65
+msgid "Address"
+msgstr ""
+
+#: includes/class-rlm-admin.php:181
+msgid "After sending on WhatsApp"
+msgstr ""
+
+#: templates/templates.php:33
+msgid "All"
+msgstr ""
+
+#: templates/leads.php:66
+msgid "All Areas"
+msgstr ""
+
+#: templates/campaigns.php:93
+msgid "All Campaigns"
+msgstr ""
+
+#: includes/class-rlm-admin.php:73 includes/class-rlm-admin.php:847
+msgid "All Leads"
+msgstr ""
+
+#: templates/leads.php:48
+msgid "All Products"
+msgstr ""
+
+#: templates/batch.php:63
+msgid "All Products (Priority Order)"
+msgstr ""
+
+#: templates/followups.php:19
+msgid "All Scheduled"
+msgstr ""
+
+#: templates/leads.php:54
+msgid "All Statuses"
+msgstr ""
+
+#: templates/leads.php:42
+msgid "All Types"
+msgstr ""
+
+#: templates/dashboard.php:169
+msgid "All caught up! No follow-ups due today or overdue."
+msgstr ""
+
+#: templates/settings.php:17
+msgid "Alpha SMS (sms.net.bd)"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:587 includes/class-rlm-campaigns.php:928
+msgid "Alpha SMS API key is not configured."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:476
+msgid "Already Removed"
+msgstr ""
+
+#: templates/settings.php:83
+msgid "Always send bulk emails from a dedicated subdomain (for example, mail.example.com) with properly configured SPF, DKIM, and DMARC records. Never use your primary corporate domain for bulk outreach. Configure Royal SMTP or another SMTP plugin to handle wp_mail delivery."
+msgstr ""
+
+#: templates/campaigns.php:182 templates/campaigns.php:183 templates/campaigns.php:185 templates/campaigns.php:233
+msgid "Any"
+msgstr ""
+
+#: templates/campaigns.php:184 templates/campaigns.php:235
+msgid "Any Eligible"
+msgstr ""
+
+#: templates/leads.php:60
+msgid "Any WhatsApp"
+msgstr ""
+
+#: templates/leads.php:113
+msgid "Apply"
+msgstr ""
+
+#: templates/settings.php:150
+msgid "Approved Sender ID / Masking"
+msgstr ""
+
+#: includes/class-rlm-admin.php:170
+msgid "Are you sure?"
+msgstr ""
+
+#: templates/import.php:22 templates/lead-detail.php:53
+msgid "Area"
+msgstr ""
+
+#: includes/class-rlm-templates.php:36
+msgid "Area / Location"
+msgstr ""
+
+#: templates/lead-form.php:62
+msgid "Area / Thana / District"
+msgstr ""
+
+#: templates/leads.php:98
+msgid "Assign User"
+msgstr ""
+
+#: templates/lead-detail.php:56 templates/lead-form.php:100
+msgid "Assigned To"
+msgstr ""
+
+#: includes/class-rlm-batch.php:96
+msgid "Assigned to daily WhatsApp batch (status set to Batch Given)."
+msgstr ""
+
+#: templates/campaigns.php:64
+msgid "Attempts"
+msgstr ""
+
+#: templates/settings.php:218
+msgid "Authenticate requests with header"
+msgstr ""
+
+#: includes/class-rlm-queue.php:352
+msgid "Auto-excluded from future campaigns after %d delivery failures."
+msgstr ""
+
+#: templates/lead-form.php:44
+msgid "Automatically normalized to 01XXXXXXXXX format and checked for duplicates."
+msgstr ""
+
+#: templates/settings.php:241
+msgid "Available Endpoints"
+msgstr ""
+
+#: templates/settings.php:19
+msgid "BDWebs SMS (bdwebs.com — Auto Bangla Unicode)"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:654 includes/class-rlm-campaigns.php:974
+msgid "BDWebs SMS username or password is missing."
+msgstr ""
+
+#: templates/settings.php:114
+msgid "BTRC & Opt-Out Compliance Notice:"
+msgstr ""
+
+#: templates/campaigns.php:45 templates/lead-detail.php:46
+msgid "Back"
+msgstr ""
+
+#: templates/lead-form.php:27
+msgid "Back to Leads"
+msgstr ""
+
+#: templates/settings.php:174
+msgid "Balance Check URL"
+msgstr ""
+
+#: includes/class-rlm-settings.php:65
+msgid "Batch Given"
+msgstr ""
+
+#: templates/settings.php:65
+msgid "Batch Product Priority Order (one per line)"
+msgstr ""
+
+#: templates/batch.php:61
+msgid "Batch size"
+msgstr ""
+
+#: includes/class-rlm-admin.php:194
+msgid "Batch updated"
+msgstr ""
+
+#: templates/leads.php:96
+msgid "Bulk Actions"
+msgstr ""
+
+#: templates/settings.php:33
+msgid "Bulk Email"
+msgstr ""
+
+#: templates/campaigns.php:156
+msgid "Bulk Email is currently disabled."
+msgstr ""
+
+#: templates/settings.php:34
+msgid "Bulk SMS (eSMS)"
+msgstr ""
+
+#: templates/campaigns.php:202
+msgid "Bulk SMS is currently disabled."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:142
+msgid "Bulk SMS is disabled. Enable it in Settings first."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:139
+msgid "Bulk email is disabled. Enable it in Settings first."
+msgstr ""
+
+#: templates/import.php:174
+msgid "CSV File Upload"
+msgstr ""
+
+#: includes/class-rlm-admin.php:410
+msgid "CSV appears to be empty or missing data rows."
+msgstr ""
+
+#: includes/class-rlm-changelog.php:38
+msgid "CSV upload with column mapping, duplicate skip/update report, Google Sheets published CSV URL import, and UTF-8 CSV export."
+msgstr ""
+
+#: includes/class-rlm-helpers.php:392 templates/followups.php:91 templates/lead-detail.php:82
+msgid "Call"
+msgstr ""
+
+#: templates/campaigns.php:110
+msgid "Campaign"
+msgstr ""
+
+#: includes/class-rlm-queue.php:297
+msgid "Campaign %1$s sent (Campaign #%2$d)."
+msgstr ""
+
+#: includes/class-rlm-admin.php:370
+msgid "Campaign Error"
+msgstr ""
+
+#: includes/class-rlm-admin.php:372
+msgid "Campaign Launched"
+msgstr ""
+
+#: templates/campaigns.php:171 templates/campaigns.php:221
+msgid "Campaign Name *"
+msgstr ""
+
+#: includes/class-rlm-admin.php:372
+msgid "Campaign created and queued successfully."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:151
+msgid "Campaign name is required."
+msgstr ""
+
+#: templates/campaigns.php:100
+msgid "Campaign queues are processed automatically every 5 minutes by WP-Cron while respecting each campaign's hourly throttle."
+msgstr ""
+
+#: includes/class-rlm-admin.php:78 templates/layout-header.php:41
+msgid "Campaigns"
+msgstr ""
+
+#: includes/class-rlm-admin.php:173 templates/import.php:123 templates/lead-form.php:152
+msgid "Cancel"
+msgstr ""
+
+#: templates/leads.php:97
+msgid "Change Status"
+msgstr ""
+
+#: templates/campaigns.php:111 templates/templates.php:94
+msgid "Channel"
+msgstr ""
+
+#: templates/campaigns.php:213
+msgid "Check SMS Balance"
+msgstr ""
+
+#: includes/class-rlm-updater.php:855 templates/about.php:58
+msgid "Check for Updates"
+msgstr ""
+
+#: templates/settings.php:145
+msgid "Clear saved API key"
+msgstr ""
+
+#: templates/batch.php:81
+msgid "Click \"Generate New Batch\" to pick the next batch of leads with status New. Once picked, they are marked \"Batch Given\" so they never repeat in a future batch."
+msgstr ""
+
+#: templates/batch.php:31
+msgid "Click each card button to open WhatsApp Web/App and press Send yourself. Automated bulk WhatsApp sending can get your phone number permanently suspended."
+msgstr ""
+
+#: templates/templates.php:114
+msgid "Click placeholder to insert:"
+msgstr ""
+
+#: includes/class-rlm-settings.php:70
+msgid "Client"
+msgstr ""
+
+#: templates/dashboard.php:56
+msgid "Clients Won"
+msgstr ""
+
+#: includes/class-rlm-settings.php:220
+msgid "Clinic"
+msgstr ""
+
+#: templates/settings.php:43
+msgid "Company Name"
+msgstr ""
+
+#: includes/class-rlm-templates.php:39
+msgid "Company name (from settings)"
+msgstr ""
+
+#: templates/campaigns.php:244
+msgid "Configured unit price: %s per SMS part (Bangla Unicode: 70 chars single / 67 chars multipart)."
+msgstr ""
+
+#: includes/class-rlm-settings.php:66 templates/dashboard.php:35
+msgid "Contacted"
+msgstr ""
+
+#: includes/class-rlm-admin.php:179
+msgid "Copied to clipboard!"
+msgstr ""
+
+#: includes/class-rlm-admin.php:193
+msgid "Copy this key now. For security, it will never be shown again!"
+msgstr ""
+
+#: templates/settings.php:72
+msgid "Core statuses (new, batch_given, contacted, replied, demo_booked, proposal_sent, client, excluded, opted_out) are always included."
+msgstr ""
+
+#: includes/class-rlm-admin.php:583
+msgid "Could not delete lead."
+msgstr ""
+
+#: includes/class-rlm-leads.php:861
+msgid "Could not fetch Google Sheet CSV (HTTP %d). Ensure it is published to the web as CSV."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:938
+msgid "Could not read Alpha SMS balance."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:969
+msgid "Could not read MimSMS balance."
+msgstr ""
+
+#: includes/class-rlm-admin.php:693
+msgid "Could not update campaign status."
+msgstr ""
+
+#: templates/campaigns.php:189
+msgid "Count Eligible Leads"
+msgstr ""
+
+#: templates/templates.php:77
+msgid "Create Template"
+msgstr ""
+
+#: templates/settings.php:244
+msgid "Create lead (duplicate BD phone rejected with 409)"
+msgstr ""
+
+#: templates/settings.php:70
+msgid "Custom Pipeline Statuses (one slug per line)"
+msgstr ""
+
+#: templates/settings.php:158
+msgid "D — Dynamic"
+msgstr ""
+
+#: includes/class-rlm-changelog.php:34
+msgid "Daily WhatsApp Batch screen with rotating templates, manual click-to-chat wa.me links (no automation), and one-click Sent / No WhatsApp / Replied / Skip actions."
+msgstr ""
+
+#: includes/class-rlm-admin.php:50 includes/class-rlm-admin.php:72 includes/class-rlm-admin.php:782 templates/layout-header.php:17
+msgid "Dashboard"
+msgstr ""
+
+#: templates/settings.php:249
+msgid "Dashboard metrics & 30-day chart data"
+msgstr ""
+
+#: templates/settings.php:269
+msgid "Deactivating the plugin always keeps your data safe. Data is only dropped during uninstall if this box is checked."
+msgstr ""
+
+#: templates/settings.php:53
+msgid "Default Daily Batch Size"
+msgstr ""
+
+#: templates/import.php:97
+msgid "Default Product (if empty)"
+msgstr ""
+
+#: templates/import.php:93
+msgid "Default Source (if empty)"
+msgstr ""
+
+#: templates/import.php:109
+msgid "Default Status (if empty)"
+msgstr ""
+
+#: templates/import.php:101
+msgid "Default Type (if empty)"
+msgstr ""
+
+#: templates/leads.php:189 templates/templates.php:58
+msgid "Delete"
+msgstr ""
+
+#: templates/leads.php:99
+msgid "Delete Selected"
+msgstr ""
+
+#: templates/templates.php:54
+msgid "Delete Template?"
+msgstr ""
+
+#: templates/settings.php:267
+msgid "Delete all plugin tables and settings when uninstalling"
+msgstr ""
+
+#: includes/class-rlm-admin.php:174
+msgid "Delete selected leads?"
+msgstr ""
+
+#: templates/settings.php:82
+msgid "Deliverability Best Practice:"
+msgstr ""
+
+#: includes/class-rlm-helpers.php:393
+msgid "Demo"
+msgstr ""
+
+#: includes/class-rlm-settings.php:68
+msgid "Demo Booked"
+msgstr ""
+
+#: templates/dashboard.php:49
+msgid "Demos Booked"
+msgstr ""
+
+#: templates/campaigns.php:62
+msgid "Destination"
+msgstr ""
+
+#: templates/about.php:64
+msgid "Developer & Contact"
+msgstr ""
+
+#: includes/class-rlm-admin.php:195 templates/followups.php:95
+msgid "Done"
+msgstr ""
+
+#: templates/import.php:219
+msgid "Download All Leads CSV"
+msgstr ""
+
+#: templates/import.php:217
+msgid "Download all leads (including Bangla text formatted with UTF-8 BOM for Microsoft Excel). To export only a filtered subset, filter on the Leads screen and click Export CSV."
+msgstr ""
+
+#: templates/followups.php:20
+msgid "Due & Overdue"
+msgstr ""
+
+#: templates/dashboard.php:161
+msgid "Due & Overdue Follow-ups"
+msgstr ""
+
+#: templates/import.php:86
+msgid "Duplicate Phone Handling"
+msgstr ""
+
+#: includes/class-rlm-leads.php:88
+msgid "Duplicate phone number: already belongs to \"%s\"."
+msgstr ""
+
+#: templates/lead-detail.php:44 templates/leads.php:186 templates/templates.php:53
+msgid "Edit"
+msgstr ""
+
+#: includes/class-rlm-admin.php:801
+msgid "Edit Lead"
+msgstr ""
+
+#: templates/lead-form.php:26
+msgid "Edit Lead Details"
+msgstr ""
+
+#: templates/templates.php:77
+msgid "Edit Template"
+msgstr ""
+
+#: includes/class-rlm-templates.php:22 templates/about.php:83 templates/followups.php:87 templates/import.php:24
+msgid "Email"
+msgstr ""
+
+#: includes/class-rlm-admin.php:948
+msgid "Email & SMS Campaigns"
+msgstr ""
+
+#: templates/lead-form.php:57
+msgid "Email Address"
+msgstr ""
+
+#: includes/class-rlm-db.php:193
+msgid "Email Intro — Business Overview (Bangla)"
+msgstr ""
+
+#: includes/class-rlm-helpers.php:390
+msgid "Email Sent"
+msgstr ""
+
+#: templates/templates.php:103
+msgid "Email Subject"
+msgstr ""
+
+#: templates/campaigns.php:173
+msgid "Email Template *"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:435
+msgid "Email template not found."
+msgstr ""
+
+#: templates/settings.php:91
+msgid "Enable Bulk Email Campaigns (Default: Off)"
+msgstr ""
+
+#: templates/settings.php:123
+msgid "Enable Bulk SMS Campaigns (Default: Off)"
+msgstr ""
+
+#: templates/campaigns.php:157
+msgid "Enable it in Settings -> Bulk Email (and configure SMTP on a dedicated subdomain with SPF/DKIM/DMARC)."
+msgstr ""
+
+#: templates/campaigns.php:203
+msgid "Enable it in Settings -> Bulk SMS after reviewing BTRC compliance rules and configuring your SMS gateway."
+msgstr ""
+
+#: templates/campaigns.php:66
+msgid "Error / Response"
+msgstr ""
+
+#: templates/campaigns.php:240
+msgid "Estimate Recipients & Cost"
+msgstr ""
+
+#: includes/class-rlm-queue.php:26
+msgid "Every 5 Minutes (Royal Lead Manager)"
+msgstr ""
+
+#: includes/class-rlm-settings.php:71
+msgid "Excluded"
+msgstr ""
+
+#: templates/import.php:180 templates/leads.php:76
+msgid "Export CSV"
+msgstr ""
+
+#: templates/leads.php:100
+msgid "Export Filtered CSV"
+msgstr ""
+
+#: includes/class-rlm-admin.php:178
+msgid "External tools will no longer be able to connect."
+msgstr ""
+
+#: templates/settings.php:199
+msgid "Extra Static Parameters (JSON or key=value per line)"
+msgstr ""
+
+#: templates/layout-header.php:67
+msgid "FREE"
+msgstr ""
+
+#: templates/import.php:26 templates/lead-detail.php:60
+msgid "Facebook"
+msgstr ""
+
+#: templates/lead-form.php:115
+msgid "Facebook Page URL"
+msgstr ""
+
+#: templates/campaigns.php:114 templates/import.php:149
+msgid "Failed"
+msgstr ""
+
+#: templates/campaigns.php:53
+msgid "Failed / Bounced"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:196
+msgid "Failed to create campaign."
+msgstr ""
+
+#: includes/class-rlm-api.php:328
+msgid "Failed to record activity."
+msgstr ""
+
+#: includes/class-rlm-admin.php:560
+msgid "Failed to save activity."
+msgstr ""
+
+#: includes/class-rlm-leads.php:211
+msgid "Failed to save lead."
+msgstr ""
+
+#: includes/class-rlm-templates.php:103
+msgid "Failed to save template."
+msgstr ""
+
+#: includes/class-rlm-leads.php:248
+msgid "Failed to update lead."
+msgstr ""
+
+#: includes/class-rlm-templates.php:135
+msgid "Failed to update template."
+msgstr ""
+
+#: templates/import.php:211
+msgid "Fetch Sheet & Map Columns"
+msgstr ""
+
+#: templates/leads.php:72
+msgid "Filter"
+msgstr ""
+
+#: templates/campaigns.php:185 templates/campaigns.php:236
+msgid "Filter: Area"
+msgstr ""
+
+#: templates/campaigns.php:183 templates/campaigns.php:234
+msgid "Filter: Product"
+msgstr ""
+
+#: templates/campaigns.php:184 templates/campaigns.php:235
+msgid "Filter: Status"
+msgstr ""
+
+#: templates/campaigns.php:182 templates/campaigns.php:233
+msgid "Filter: Type"
+msgstr ""
+
+#: templates/settings.php:115
+msgid "Follow all Bangladesh Telecommunication Regulatory Commission (BTRC) rules: use only an approved Sender ID / Masking, never send promotional SMS to unknown or purchased lists, and honor opt-out requests immediately. Opt-out keyword replies must be marked manually on the lead record (opt_out = 1 / status = Opted Out)."
+msgstr ""
+
+#: templates/followups.php:42
+msgid "Follow-up Date"
+msgstr ""
+
+#: includes/class-rlm-admin.php:718
+msgid "Follow-up marked as completed."
+msgstr ""
+
+#: includes/class-rlm-admin.php:709
+msgid "Follow-up rescheduled to %s."
+msgstr ""
+
+#: includes/class-rlm-admin.php:75 includes/class-rlm-admin.php:898 templates/layout-header.php:29
+msgid "Follow-ups"
+msgstr ""
+
+#: templates/dashboard.php:63
+msgid "Follow-ups Due Today"
+msgstr ""
+
+#: templates/settings.php:99
+msgid "From Email Address"
+msgstr ""
+
+#: templates/settings.php:95
+msgid "From Name"
+msgstr ""
+
+#: templates/lead-form.php:130
+msgid "Full Address"
+msgstr ""
+
+#: templates/batch.php:102 templates/settings.php:32
+msgid "General"
+msgstr ""
+
+#: templates/settings.php:230
+msgid "Generate / Regenerate"
+msgstr ""
+
+#: templates/batch.php:70
+msgid "Generate New Batch"
+msgstr ""
+
+#: templates/settings.php:16
+msgid "Generic HTTP API (Custom URL & Param Mapping)"
+msgstr ""
+
+#: templates/settings.php:245
+msgid "Get single lead + activities"
+msgstr ""
+
+#: templates/about.php:55
+msgid "GitHub Repository"
+msgstr ""
+
+#: templates/import.php:177
+msgid "Google Sheets CSV URL"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:705
+msgid "GreenWeb API token is not configured."
+msgstr ""
+
+#: templates/settings.php:20
+msgid "GreenWeb SMS (greenweb.com.bd)"
+msgstr ""
+
+#: templates/settings.php:179
+msgid "HTTP Method"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:394
+msgid "If you do not wish to receive future emails, %s."
+msgstr ""
+
+#: includes/class-rlm-admin.php:77 templates/layout-header.php:37
+msgid "Import / Export"
+msgstr ""
+
+#: includes/class-rlm-admin.php:930
+msgid "Import / Export Leads"
+msgstr ""
+
+#: includes/class-rlm-admin.php:387
+msgid "Import Failed"
+msgstr ""
+
+#: includes/class-rlm-admin.php:451
+msgid "Import Finished"
+msgstr ""
+
+#: templates/import.php:132
+msgid "Import More"
+msgstr ""
+
+#: templates/import.php:131
+msgid "Import Report"
+msgstr ""
+
+#: includes/class-rlm-admin.php:445
+msgid "Import complete: %1$d added, %2$d updated, %3$d skipped, %4$d failed."
+msgstr ""
+
+#: includes/class-rlm-admin.php:423
+msgid "Import session expired. Please upload the CSV again."
+msgstr ""
+
+#: templates/import.php:208
+msgid "In Google Sheets: File -> Share -> Publish to web -> Choose CSV format, then paste the HTTPS URL here."
+msgstr ""
+
+#: includes/class-rlm-changelog.php:30
+msgid "Initial public free release of Royal Lead Manager with full lead CRUD, Bangladeshi phone normalization (01XXXXXXXXX), duplicate detection, and status pipeline."
+msgstr ""
+
+#: templates/lead-form.php:37
+msgid "Institution / Lead Name *"
+msgstr ""
+
+#: includes/class-rlm-templates.php:34
+msgid "Institution / Lead name"
+msgstr ""
+
+#: includes/class-rlm-leads.php:73
+msgid "Institution / lead name is required."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:463
+msgid "Invalid Unsubscribe Link"
+msgstr ""
+
+#: includes/class-rlm-api.php:323
+msgid "Invalid activity type."
+msgstr ""
+
+#: includes/class-rlm-batch.php:246
+msgid "Invalid batch action."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:135
+msgid "Invalid campaign channel."
+msgstr ""
+
+#: includes/class-rlm-api.php:106
+msgid "Invalid or missing X-RLM-Key header."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:365
+msgid "Invalid recipient email address."
+msgstr ""
+
+#: templates/settings.php:219
+msgid "Keys are stored securely using HMAC-SHA256 hashing."
+msgstr ""
+
+#: templates/dashboard.php:118
+msgid "Last 30 Days Activity"
+msgstr ""
+
+#: templates/dashboard.php:134
+msgid "Last 30 Days Activity Chart"
+msgstr ""
+
+#: templates/lead-detail.php:57
+msgid "Last Contact"
+msgstr ""
+
+#: templates/lead-form.php:120
+msgid "Last Contact Date"
+msgstr ""
+
+#: templates/campaigns.php:191
+msgid "Launch Email Campaign"
+msgstr ""
+
+#: templates/campaigns.php:241
+msgid "Launch SMS Campaign"
+msgstr ""
+
+#: templates/campaigns.php:61 templates/followups.php:40
+msgid "Lead"
+msgstr ""
+
+#: templates/leads.php:131
+msgid "Lead / Institution"
+msgstr ""
+
+#: includes/class-rlm-admin.php:288
+msgid "Lead Added"
+msgstr ""
+
+#: includes/class-rlm-admin.php:64
+msgid "Lead Manager"
+msgstr ""
+
+#: templates/layout-header.php:84
+msgid "Lead Manager Navigation"
+msgstr ""
+
+#: templates/lead-form.php:48
+msgid "Lead Type"
+msgstr ""
+
+#: templates/settings.php:57
+msgid "Lead Types (comma or newline separated)"
+msgstr ""
+
+#: includes/class-rlm-admin.php:287
+msgid "Lead created."
+msgstr ""
+
+#: includes/class-rlm-admin.php:811 includes/class-rlm-api.php:246 includes/class-rlm-api.php:306 includes/class-rlm-batch.php:190
+msgid "Lead not found."
+msgstr ""
+
+#: includes/class-rlm-batch.php:237
+msgid "Lead replied on WhatsApp."
+msgstr ""
+
+#: includes/class-rlm-templates.php:35
+msgid "Lead type (school/clinic/shop)"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:494
+msgid "Lead unsubscribed via signed email link (opt_out=1)."
+msgstr ""
+
+#: includes/class-rlm-admin.php:278
+msgid "Lead updated successfully."
+msgstr ""
+
+#: includes/class-rlm-admin.php:73 templates/layout-header.php:21
+msgid "Leads"
+msgstr ""
+
+#: templates/dashboard.php:235
+msgid "Leads by Product"
+msgstr ""
+
+#: templates/dashboard.php:205
+msgid "Leads by Status"
+msgstr ""
+
+#: templates/dashboard.php:262
+msgid "Leads by Type"
+msgstr ""
+
+#: templates/settings.php:243
+msgid "List/filter leads with pagination"
+msgstr ""
+
+#: templates/templates.php:133
+msgid "Live Sample Preview"
+msgstr ""
+
+#: templates/lead-detail.php:107
+msgid "Log Activity"
+msgstr ""
+
+#: templates/batch.php:30
+msgid "Manual WhatsApp Outreach Only:"
+msgstr ""
+
+#: includes/class-rlm-admin.php:182
+msgid "Mark this lead based on what happened:"
+msgstr ""
+
+#: includes/class-rlm-batch.php:225
+msgid "Marked as No WhatsApp available on this number."
+msgstr ""
+
+#: templates/templates.php:108
+msgid "Message Body *"
+msgstr ""
+
+#: includes/class-rlm-admin.php:914
+msgid "Message Templates"
+msgstr ""
+
+#: templates/settings.php:18
+msgid "MimSMS (api.mimsms.com)"
+msgstr ""
+
+#: templates/settings.php:155
+msgid "MimSMS Transaction Type"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:615 includes/class-rlm-campaigns.php:943
+msgid "MimSMS username or API key is missing."
+msgstr ""
+
+#: templates/lead-form.php:42
+msgid "Mobile Phone (Bangladesh) *"
+msgstr ""
+
+#: includes/class-rlm-changelog.php:50
+msgid "Modern responsive UI with instant client-side tab switching, local DataTables, local SweetAlert2 dialogs, inline SVG 30-day activity chart, GitHub auto-updater with banners/icons, and About/What's New spotlight."
+msgstr ""
+
+#: templates/about.php:102
+msgid "Multiple same-day releases are grouped as 1 day"
+msgstr ""
+
+#: templates/import.php:19
+msgid "Name (Required)"
+msgstr ""
+
+#: includes/class-rlm-settings.php:64
+msgid "New"
+msgstr ""
+
+#: includes/class-rlm-admin.php:192
+msgid "New API Key Generated"
+msgstr ""
+
+#: templates/campaigns.php:94
+msgid "New Email Campaign"
+msgstr ""
+
+#: templates/dashboard.php:28
+msgid "New Leads"
+msgstr ""
+
+#: templates/campaigns.php:95
+msgid "New SMS Campaign"
+msgstr ""
+
+#: includes/class-rlm-admin.php:288
+msgid "New lead added successfully."
+msgstr ""
+
+#: templates/lead-detail.php:58 templates/leads.php:137
+msgid "Next Follow-up"
+msgstr ""
+
+#: templates/lead-detail.php:160 templates/lead-form.php:125
+msgid "Next Follow-up Date"
+msgstr ""
+
+#: templates/import.php:192
+msgid "Next step lets you map every column and choose skip or update for duplicate BD phone numbers."
+msgstr ""
+
+#: templates/lead-detail.php:156
+msgid "No"
+msgstr ""
+
+#: templates/lead-form.php:90
+msgid "No (Not on WhatsApp)"
+msgstr ""
+
+#: includes/class-rlm-admin.php:185 templates/batch.php:128
+msgid "No WhatsApp"
+msgstr ""
+
+#: templates/batch.php:80
+msgid "No active batch yet"
+msgstr ""
+
+#: templates/settings.php:228
+msgid "No active key"
+msgstr ""
+
+#: templates/lead-detail.php:113
+msgid "No activities logged yet."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:168
+msgid "No eligible opted-in leads match this segment."
+msgstr ""
+
+#: templates/dashboard.php:268
+msgid "No lead types recorded yet."
+msgstr ""
+
+#: templates/dashboard.php:211
+msgid "No leads recorded yet."
+msgstr ""
+
+#: templates/dashboard.php:241
+msgid "No products tracked yet."
+msgstr ""
+
+#: templates/templates.php:42
+msgid "No templates in this channel yet."
+msgstr ""
+
+#: includes/class-rlm-helpers.php:387
+msgid "Note"
+msgstr ""
+
+#: templates/import.php:31 templates/lead-detail.php:72 templates/lead-form.php:135
+msgid "Notes"
+msgstr ""
+
+#: includes/class-rlm-admin.php:400
+msgid "Only .csv files are supported."
+msgstr ""
+
+#: templates/campaigns.php:158
+msgid "Open Email Settings"
+msgstr ""
+
+#: templates/lead-detail.php:60
+msgid "Open Page"
+msgstr ""
+
+#: templates/campaigns.php:204
+msgid "Open SMS Settings"
+msgstr ""
+
+#: templates/batch.php:124 templates/leads.php:180
+msgid "Open WhatsApp"
+msgstr ""
+
+#: templates/lead-detail.php:166
+msgid "Opt-out from bulk campaigns"
+msgstr ""
+
+#: includes/class-rlm-settings.php:72 templates/lead-detail.php:38
+msgid "Opted Out"
+msgstr ""
+
+#: templates/lead-form.php:142
+msgid "Opted out (never include in Email or SMS campaigns)"
+msgstr ""
+
+#: templates/campaigns.php:164
+msgid "Opted-out and Excluded leads are automatically skipped. Every email includes a signed one-click unsubscribe link. Leads with 3 failures are auto-excluded."
+msgstr ""
+
+#: includes/class-rlm-changelog.php:42
+msgid "Optional Bulk Email (WP-Cron throttle, wp_mail, signed unsubscribe link, 3-fail auto-exclude) and optional Bulk SMS (generic HTTP gateway, Bangla 70-char part counter, cost estimate, balance check)."
+msgstr ""
+
+#: includes/class-rlm-settings.php:222
+msgid "Other"
+msgstr ""
+
+#: templates/dashboard.php:189 templates/followups.php:72
+msgid "Overdue"
+msgstr ""
+
+#: templates/followups.php:21
+msgid "Overdue Only"
+msgstr ""
+
+#: templates/settings.php:159
+msgid "P — Promotional"
+msgstr ""
+
+#: templates/settings.php:187
+msgid "POST Body Format"
+msgstr ""
+
+#: templates/settings.php:194
+msgid "Param: API Key"
+msgstr ""
+
+#: templates/settings.php:197
+msgid "Param: Message Text"
+msgstr ""
+
+#: templates/settings.php:196
+msgid "Param: Recipient Number"
+msgstr ""
+
+#: templates/settings.php:195
+msgid "Param: Sender ID"
+msgstr ""
+
+#: templates/campaigns.php:139
+msgid "Pause"
+msgstr ""
+
+#: templates/batch.php:109 templates/campaigns.php:51
+msgid "Pending"
+msgstr ""
+
+#: templates/settings.php:164
+msgid "Per-SMS Price (for cost estimate)"
+msgstr ""
+
+#: includes/class-rlm-admin.php:490
+msgid "Permission denied."
+msgstr ""
+
+#: templates/about.php:90 templates/lead-detail.php:51 templates/leads.php:132
+msgid "Phone"
+msgstr ""
+
+#: templates/followups.php:41
+msgid "Phone & Product"
+msgstr ""
+
+#: templates/import.php:20
+msgid "Phone (Required, BD)"
+msgstr ""
+
+#: templates/lead-form.php:77
+msgid "Pipeline Status"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:156
+msgid "Please choose a valid template matching the campaign channel."
+msgstr ""
+
+#: includes/class-rlm-leads.php:82
+msgid "Please enter a valid Bangladeshi mobile number (01XXXXXXXXX)."
+msgstr ""
+
+#: includes/class-rlm-leads.php:823
+msgid "Please enter a valid HTTPS Google Sheets CSV URL."
+msgstr ""
+
+#: includes/class-rlm-leads.php:101
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: includes/class-rlm-admin.php:555
+msgid "Please enter an activity note."
+msgstr ""
+
+#: includes/class-rlm-admin.php:191
+msgid "Please select at least one lead first."
+msgstr ""
+
+#: includes/class-rlm-admin.php:313
+msgid "Please select at least one lead."
+msgstr ""
+
+#: includes/class-rlm-admin.php:394
+msgid "Please upload a valid CSV file."
+msgstr ""
+
+#: templates/campaigns.php:43 templates/campaigns.php:102
+msgid "Process Queue Now"
+msgstr ""
+
+#: includes/class-rlm-admin.php:180
+msgid "Processing..."
+msgstr ""
+
+#: templates/import.php:27 templates/lead-detail.php:54 templates/leads.php:134
+msgid "Product"
+msgstr ""
+
+#: templates/lead-form.php:67
+msgid "Product / Service Interest"
+msgstr ""
+
+#: includes/class-rlm-templates.php:37
+msgid "Product name"
+msgstr ""
+
+#: templates/settings.php:61
+msgid "Products List (one per line)"
+msgstr ""
+
+#: templates/about.php:38
+msgid "Professional Web Development, WordPress Plugins & Software Solutions"
+msgstr ""
+
+#: templates/campaigns.php:113
+msgid "Progress"
+msgstr ""
+
+#: includes/class-rlm-settings.php:69
+msgid "Proposal Sent"
+msgstr ""
+
+#: templates/campaigns.php:210
+msgid "Provider: %s"
+msgstr ""
+
+#: templates/import.php:206
+msgid "Published Google Sheets CSV URL"
+msgstr ""
+
+#: templates/settings.php:248
+msgid "Pull next non-repeating batch with wa.me URLs"
+msgstr ""
+
+#: templates/followups.php:44
+msgid "Quick Actions"
+msgstr ""
+
+#: templates/lead-detail.php:140
+msgid "Quick Update"
+msgstr ""
+
+#: includes/class-rlm-admin.php:186
+msgid "Quick search..."
+msgstr ""
+
+#: templates/settings.php:35
+msgid "REST API"
+msgstr ""
+
+#: includes/class-rlm-changelog.php:46
+msgid "REST API (rlm/v1) with HMAC-hashed X-RLM-Key authentication, per-key rate limiting, and 7 endpoints for tools and AI assistants."
+msgstr ""
+
+#: templates/settings.php:216
+msgid "REST Namespace:"
+msgstr ""
+
+#: templates/settings.php:235
+msgid "Rate Limit (requests per minute per key)"
+msgstr ""
+
+#: includes/class-rlm-api.php:145
+msgid "Rate limit exceeded. Retry after %d seconds."
+msgstr ""
+
+#: includes/class-rlm-admin.php:175
+msgid "Regenerate API Key?"
+msgstr ""
+
+#: includes/class-rlm-admin.php:184 includes/class-rlm-settings.php:67 templates/batch.php:129 templates/dashboard.php:42
+msgid "Replied"
+msgstr ""
+
+#: templates/campaigns.php:137
+msgid "Report"
+msgstr ""
+
+#: templates/followups.php:98
+msgid "Reschedule"
+msgstr ""
+
+#: templates/leads.php:73
+msgid "Reset"
+msgstr ""
+
+#: templates/campaigns.php:141
+msgid "Resume"
+msgstr ""
+
+#: templates/settings.php:231
+msgid "Revoke"
+msgstr ""
+
+#: includes/class-rlm-admin.php:177
+msgid "Revoke API Key?"
+msgstr ""
+
+#: includes/class-rlm-leads.php:784 includes/class-rlm-leads.php:801
+msgid "Row %1$d: %2$s"
+msgstr ""
+
+#: includes/class-rlm-leads.php:739
+msgid "Row %1$d: invalid BD phone \"%2$s\"."
+msgstr ""
+
+#: includes/class-rlm-leads.php:752
+msgid "Row %d: missing name."
+msgstr ""
+
+#: templates/import.php:156
+msgid "Row Errors (first 50)"
+msgstr ""
+
+#: includes/class-rlm-admin.php:63 templates/about.php:35 templates/layout-header.php:60 templates/layout-header.php:65
+msgid "Royal Lead Manager"
+msgstr ""
+
+#: templates/about.php:29
+msgid "Royal Lead Manager Banner"
+msgstr ""
+
+#: includes/class-rlm-updater.php:837
+msgid "Royal Lead Manager could not reach GitHub right now. Please try again later."
+msgstr ""
+
+#: templates/about.php:47
+msgid "Royal Lead Manager is crafted by Royal Technologies for small businesses in Bangladesh. Manage schools, clinics, and shops in one clean WordPress CRM, send safe manual WhatsApp outreach batches with rotating templates, track follow-ups, and run optional compliant Email & SMS campaigns."
+msgstr ""
+
+#: includes/class-rlm-updater.php:834
+msgid "Royal Lead Manager is up to date with the latest GitHub release."
+msgstr ""
+
+#: templates/settings.php:260
+msgid "Royal Lead Manager never automates bulk WhatsApp sending or uses unofficial APIs. Sending automated bulk WhatsApp messages can result in permanent suspension of your phone number."
+msgstr ""
+
+#: includes/class-rlm-updater.php:831
+msgid "Royal Lead Manager: A new update is available on GitHub."
+msgstr ""
+
+#: templates/import.php:121
+msgid "Run Import"
+msgstr ""
+
+#: includes/class-rlm-templates.php:23 templates/templates.php:36
+msgid "SMS"
+msgstr ""
+
+#: templates/settings.php:128
+msgid "SMS Gateway Provider (compatible with eSMS drivers)"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:770
+msgid "SMS Gateway URL is not configured."
+msgstr ""
+
+#: includes/class-rlm-db.php:199
+msgid "SMS Intro — Concise Outreach (Bangla)"
+msgstr ""
+
+#: includes/class-rlm-helpers.php:391
+msgid "SMS Sent"
+msgstr ""
+
+#: templates/campaigns.php:223
+msgid "SMS Template *"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:1017
+msgid "SMS balance check URL is not configured in Settings."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:839
+msgid "SMS gateway HTTP %1$d: %2$s"
+msgstr ""
+
+#: includes/class-rlm-admin.php:188
+msgid "SMS part(s)"
+msgstr ""
+
+#: templates/settings.php:21
+msgid "SMSQ (smsq.com.bd)"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:732
+msgid "SMSQ API key is not configured."
+msgstr ""
+
+#: templates/settings.php:36
+msgid "Safety & Data"
+msgstr ""
+
+#: templates/settings.php:276
+msgid "Save All Settings"
+msgstr ""
+
+#: templates/lead-detail.php:170
+msgid "Save Changes"
+msgstr ""
+
+#: templates/lead-form.php:150
+msgid "Save Lead"
+msgstr ""
+
+#: templates/templates.php:126
+msgid "Save Template"
+msgstr ""
+
+#: includes/class-rlm-admin.php:278 includes/class-rlm-admin.php:345
+msgid "Saved"
+msgstr ""
+
+#: includes/class-rlm-admin.php:168
+msgid "Saved successfully!"
+msgstr ""
+
+#: templates/campaigns.php:180 templates/campaigns.php:231
+msgid "Schedule (optional)"
+msgstr ""
+
+#: includes/class-rlm-settings.php:219
+msgid "School"
+msgstr ""
+
+#: templates/leads.php:40
+msgid "Search name, phone, email, area..."
+msgstr ""
+
+#: templates/import.php:190
+msgid "Select UTF-8 CSV File"
+msgstr ""
+
+#: templates/campaigns.php:190
+msgid "Send Test Email"
+msgstr ""
+
+#: templates/lead-detail.php:79
+msgid "Send WhatsApp"
+msgstr ""
+
+#: includes/class-rlm-queue.php:306
+msgid "Send failed."
+msgstr ""
+
+#: templates/settings.php:48
+msgid "Sender Name"
+msgstr ""
+
+#: includes/class-rlm-templates.php:38
+msgid "Sender name (from settings)"
+msgstr ""
+
+#: includes/class-rlm-admin.php:183 templates/batch.php:127 templates/campaigns.php:52
+msgid "Sent"
+msgstr ""
+
+#: templates/campaigns.php:65
+msgid "Sent At"
+msgstr ""
+
+#: includes/class-rlm-admin.php:51 includes/class-rlm-admin.php:79 includes/class-rlm-admin.php:967 templates/layout-header.php:45
+msgid "Settings"
+msgstr ""
+
+#: includes/class-rlm-admin.php:362
+msgid "Settings Updated"
+msgstr ""
+
+#: includes/class-rlm-admin.php:362
+msgid "Settings saved successfully."
+msgstr ""
+
+#: includes/class-rlm-settings.php:221
+msgid "Shop"
+msgstr ""
+
+#: includes/class-rlm-templates.php:195
+msgid "Sir/Madam"
+msgstr ""
+
+#: templates/batch.php:130
+msgid "Skip"
+msgstr ""
+
+#: templates/import.php:88
+msgid "Skip duplicates (keep existing)"
+msgstr ""
+
+#: templates/import.php:145
+msgid "Skipped Duplicates"
+msgstr ""
+
+#: includes/class-rlm-batch.php:242
+msgid "Skipped in daily batch."
+msgstr ""
+
+#: includes/class-rlm-queue.php:249
+msgid "Skipped: lead is deleted, opted out, or excluded."
+msgstr ""
+
+#: includes/class-rlm-admin.php:169
+msgid "Something went wrong"
+msgstr ""
+
+#: templates/import.php:28 templates/lead-detail.php:55 templates/lead-form.php:95
+msgid "Source"
+msgstr ""
+
+#: includes/class-rlm-admin.php:190
+msgid "Standard GSM-7 (160 chars/part)"
+msgstr ""
+
+#: templates/campaigns.php:63 templates/campaigns.php:112 templates/followups.php:43 templates/import.php:29
+msgid "Status"
+msgstr ""
+
+#: includes/class-rlm-helpers.php:388
+msgid "Status Change"
+msgstr ""
+
+#: includes/class-rlm-leads.php:261
+msgid "Status changed from %1$s to %2$s."
+msgstr ""
+
+#: templates/import.php:42
+msgid "Step 2: Map CSV Columns"
+msgstr ""
+
+#: templates/templates.php:63
+msgid "Subject:"
+msgstr ""
+
+#: templates/lead-detail.php:118
+msgid "System"
+msgstr ""
+
+#: templates/settings.php:157
+msgid "T — Transactional"
+msgstr ""
+
+#: templates/templates.php:89
+msgid "Template Name *"
+msgstr ""
+
+#: includes/class-rlm-admin.php:354
+msgid "Template deleted."
+msgstr ""
+
+#: includes/class-rlm-templates.php:168
+msgid "Template message body is required."
+msgstr ""
+
+#: includes/class-rlm-templates.php:162
+msgid "Template name is required."
+msgstr ""
+
+#: includes/class-rlm-templates.php:118
+msgid "Template not found."
+msgstr ""
+
+#: includes/class-rlm-admin.php:345
+msgid "Template saved successfully."
+msgstr ""
+
+#: includes/class-rlm-admin.php:76 templates/layout-header.php:33
+msgid "Templates"
+msgstr ""
+
+#: templates/settings.php:205
+msgid "Test / Check SMS Balance"
+msgstr ""
+
+#: includes/class-rlm-admin.php:618
+msgid "Test email sent to %s."
+msgstr ""
+
+#: includes/class-rlm-leads.php:869
+msgid "The Google Sheet CSV response was empty."
+msgstr ""
+
+#: includes/class-rlm-admin.php:176
+msgid "The previous API key will immediately stop working."
+msgstr ""
+
+#: includes/class-rlm-admin.php:171
+msgid "This action cannot be undone."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:464
+msgid "This unsubscribe link is invalid or has been modified. Please contact us directly if you wish to stop receiving emails."
+msgstr ""
+
+#: templates/campaigns.php:116
+msgid "Throttle"
+msgstr ""
+
+#: templates/campaigns.php:181 templates/campaigns.php:232
+msgid "Throttle per Hour"
+msgstr ""
+
+#: templates/campaigns.php:38
+msgid "Throttle: %d/hr"
+msgstr ""
+
+#: templates/dashboard.php:189 templates/followups.php:22 templates/followups.php:74
+msgid "Today"
+msgstr ""
+
+#: includes/class-rlm-admin.php:74 templates/batch.php:38 templates/layout-header.php:25 templates/layout-header.php:75
+msgid "Today's Batch"
+msgstr ""
+
+#: includes/class-rlm-admin.php:870
+msgid "Today's WhatsApp Batch"
+msgstr ""
+
+#: templates/settings.php:67
+msgid "Top listed products are picked first in Today's Batch."
+msgstr ""
+
+#: templates/campaigns.php:50
+msgid "Total"
+msgstr ""
+
+#: templates/dashboard.php:21
+msgid "Total Leads"
+msgstr ""
+
+#: templates/import.php:21
+msgid "Type"
+msgstr ""
+
+#: templates/leads.php:133
+msgid "Type & Area"
+msgstr ""
+
+#: includes/class-rlm-leads.php:828
+msgid "URL must be a published Google Sheets link (docs.google.com)."
+msgstr ""
+
+#: templates/lead-detail.php:56 templates/lead-form.php:102 templates/leads.php:108
+msgid "Unassigned"
+msgstr ""
+
+#: includes/class-rlm-admin.php:467
+msgid "Unauthorized."
+msgstr ""
+
+#: includes/class-rlm-admin.php:189
+msgid "Unicode / Bangla (70 chars/part)"
+msgstr ""
+
+#: templates/lead-detail.php:154 templates/lead-form.php:88
+msgid "Unknown"
+msgstr ""
+
+#: templates/settings.php:103
+msgid "Unsubscribe Confirmation Page Text"
+msgstr ""
+
+#: templates/campaigns.php:54 templates/campaigns.php:115
+msgid "Unsubscribed"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:517
+msgid "Unsubscribed Successfully"
+msgstr ""
+
+#: templates/followups.php:23
+msgid "Upcoming"
+msgstr ""
+
+#: templates/lead-form.php:150
+msgid "Update Lead"
+msgstr ""
+
+#: templates/templates.php:126
+msgid "Update Template"
+msgstr ""
+
+#: templates/import.php:89
+msgid "Update existing leads with mapped non-empty values"
+msgstr ""
+
+#: templates/settings.php:246
+msgid "Update lead fields"
+msgstr ""
+
+#: templates/import.php:141
+msgid "Updated"
+msgstr ""
+
+#: templates/import.php:195
+msgid "Upload & Map Columns"
+msgstr ""
+
+#: templates/settings.php:45
+msgid "Used by {company} placeholder in templates and email footer."
+msgstr ""
+
+#: templates/settings.php:50
+msgid "Used by {sender_name} placeholder in templates."
+msgstr ""
+
+#: templates/settings.php:137
+msgid "Username / Account Email (MimSMS / BDWebs)"
+msgstr ""
+
+#: includes/class-rlm-admin.php:275 includes/class-rlm-admin.php:284
+msgid "Validation Error"
+msgstr ""
+
+#: templates/leads.php:183
+msgid "View"
+msgstr ""
+
+#: templates/dashboard.php:163
+msgid "View All"
+msgstr ""
+
+#: templates/import.php:166
+msgid "View All Leads"
+msgstr ""
+
+#: includes/class-rlm-admin.php:759
+msgid "View template not found."
+msgstr ""
+
+#: templates/about.php:52
+msgid "Visit royaltechbd.com"
+msgstr ""
+
+#: templates/about.php:76 templates/import.php:25 templates/lead-detail.php:59
+msgid "Website"
+msgstr ""
+
+#: templates/lead-form.php:110
+msgid "Website URL"
+msgstr ""
+
+#: templates/about.php:23 templates/about.php:101
+msgid "What's New & Changelog"
+msgstr ""
+
+#: includes/class-rlm-templates.php:21 templates/dashboard.php:191 templates/followups.php:83 templates/leads.php:136
+msgid "WhatsApp"
+msgstr ""
+
+#: includes/class-rlm-db.php:175
+msgid "WhatsApp Intro 1 — Polite Greeting (Bangla)"
+msgstr ""
+
+#: includes/class-rlm-db.php:181
+msgid "WhatsApp Intro 2 — Efficiency Focus (Bangla)"
+msgstr ""
+
+#: includes/class-rlm-db.php:187
+msgid "WhatsApp Intro 3 — Short Demo Invite (Bangla)"
+msgstr ""
+
+#: templates/settings.php:259
+msgid "WhatsApp Safety Policy:"
+msgstr ""
+
+#: includes/class-rlm-helpers.php:389
+msgid "WhatsApp Sent"
+msgstr ""
+
+#: templates/import.php:30 templates/lead-detail.php:152 templates/lead-form.php:86
+msgid "WhatsApp Status"
+msgstr ""
+
+#: templates/lead-detail.php:178
+msgid "WhatsApp Template Message"
+msgstr ""
+
+#: templates/dashboard.php:77
+msgid "WhatsApp Yes / No"
+msgstr ""
+
+#: includes/class-rlm-batch.php:214
+msgid "WhatsApp message marked as sent from batch."
+msgstr ""
+
+#: includes/class-rlm-batch.php:211
+msgid "WhatsApp message sent: %s"
+msgstr ""
+
+#: templates/leads.php:62
+msgid "WhatsApp: No"
+msgstr ""
+
+#: templates/leads.php:63
+msgid "WhatsApp: Unknown"
+msgstr ""
+
+#: templates/leads.php:61
+msgid "WhatsApp: Yes"
+msgstr ""
+
+#: templates/lead-detail.php:104
+msgid "Write a note, call summary, or demo update..."
+msgstr ""
+
+#: templates/lead-detail.php:155
+msgid "Yes"
+msgstr ""
+
+#: templates/lead-form.php:89
+msgid "Yes (Available)"
+msgstr ""
+
+#: includes/class-rlm-admin.php:172
+msgid "Yes, delete it"
+msgstr ""
+
+#: includes/class-rlm-admin.php:243
+msgid "You do not have permission to access this action."
+msgstr ""
+
+#: includes/class-rlm-admin.php:755
+msgid "You do not have permission to view this page."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:513 includes/class-rlm-settings.php:34
+msgid "You have been unsubscribed from future email updates. Thank you."
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:477
+msgid "Your contact record could not be found. You will not receive further emails."
+msgstr ""
+
+#: includes/class-rlm-admin.php:187
+msgid "chars"
+msgstr ""
+
+#: templates/lead-form.php:38
+msgid "e.g. Greenview High School"
+msgstr ""
+
+#: templates/lead-form.php:63
+msgid "e.g. Mirpur, Dhaka"
+msgstr ""
+
+#: templates/lead-form.php:96
+msgid "e.g. Referral, Facebook, Walk-in"
+msgstr ""
+
+#: includes/class-rlm-templates.php:198
+msgid "our solution"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:395
+msgid "unsubscribe here"
+msgstr ""
+
+#: includes/class-rlm-campaigns.php:413
+msgid "wp_mail returned false (check SMTP configuration)."
+msgstr ""
+
+#: includes/class-rlm-templates.php:197
+msgid "your area"
+msgstr ""
+
+#: templates/import.php:70
+msgid "— Not Mapped —"
+msgstr ""
+
+#: templates/import.php:18
+msgid "— Skip Column —"
+msgstr ""
+
+#: templates/settings.php:143
+msgid "•••••••• (saved — leave blank to keep)"
+msgstr ""
+

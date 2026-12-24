@@ -1,0 +1,81 @@
+# IDE & Editors
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+.project
+.settings/
+*.swp
+*.swo
+*~
+
+# OS Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+debug.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Dependencies & Build
+node_modules/
+vendor/
+bower_components/
+/dist
+/build
+/build_dir
+*.min.js.map
+*.min.css.map
+package-lock.json
+yarn.lock
+composer.lock
+
+# WordPress specific
+wp-config.php
+wp-content/uploads/
+wp-content/upgrade/
+wp-content/backup-db/
+wp-content/cache/
+wp-content/backups/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+credentials.json
+
+# Test & Internal files
+tests/
+phpunit.xml
+.phpunit.result.cache
+coverage/
+/debug/
+/backups/
+*.sql
+*.bak
+*.tmp
+*.temp
+*.orig
+*.zip
+*.bat
+.htaccess
+
+# AI Agent Rules & Local Instructions (NEVER push to GitHub)
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+INSTRUCTIONS.md
+.agents/
+.cursor/
+.claude/

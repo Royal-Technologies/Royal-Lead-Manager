@@ -1,0 +1,137 @@
+<?php
+/**
+ * Structured Changelog & What's New registry.
+ * Automatically groups multiple same-day releases (e.g. 26.12.24, 26.12.24.1, 26.12.24.2)
+ * under ONE single calendar day entry in the UI and HTML exports.
+ *
+ * @package Royal_Lead_Manager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class RLM_Changelog {
+
+	/**
+	 * Raw version release entries (newest first).
+	 * Multiple entries sharing the same `date` (YYYY-MM-DD) are automatically grouped as 1 day.
+	 *
+	 * @return array[]
+	 */
+	public static function entries() {
+		return array(
+			array(
+				'version' => '26.12.24',
+				'date'    => '2026-12-24',
+				'changes' => array(
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Initial public free release of Royal Lead Manager with full lead CRUD, Bangladeshi phone normalization (01XXXXXXXXX), duplicate detection, and status pipeline.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Daily WhatsApp Batch screen with rotating templates, manual click-to-chat wa.me links (no automation), and one-click Sent / No WhatsApp / Replied / Skip actions.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'CSV upload with column mapping, duplicate skip/update report, Google Sheets published CSV URL import, and UTF-8 CSV export.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Optional Bulk Email (WP-Cron throttle, wp_mail, signed unsubscribe link, 3-fail auto-exclude) and optional Bulk SMS (generic HTTP gateway, Bangla 70-char part counter, cost estimate, balance check).', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'REST API (rlm/v1) with HMAC-hashed X-RLM-Key authentication, per-key rate limiting, and 7 endpoints for tools and AI assistants.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Modern responsive UI with instant client-side tab switching, local DataTables, local SweetAlert2 dialogs, inline SVG 30-day activity chart, GitHub auto-updater with banners/icons, and About/What\'s New spotlight.', 'royal-lead-manager' ),
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Group entries by calendar day so multiple same-day releases (e.g. 26.12.24, 26.12.24.1)
+	 * display together as a single day block.
+	 *
+	 * @return array[]
+	 */
+	public static function get_grouped_by_day() {
+		$grouped = array();
+
+		foreach ( self::entries() as $entry ) {
+			$day_key = ! empty( $entry['date'] ) ? $entry['date'] : self::date_from_version( $entry['version'] );
+
+			if ( ! isset( $grouped[ $day_key ] ) ) {
+				$grouped[ $day_key ] = array(
+					'date'     => $day_key,
+					'display'  => self::format_day_label( $day_key ),
+					'versions' => array(),
+					'changes'  => array(),
+				);
+			}
+
+			$grouped[ $day_key ]['versions'][] = $entry['version'];
+			foreach ( (array) $entry['changes'] as $change ) {
+				$change['version']                = $entry['version'];
+				$grouped[ $day_key ]['changes'][] = $change;
+			}
+		}
+
+		// Sort newest day first.
+		krsort( $grouped );
+		return array_values( $grouped );
+	}
+
+	/**
+	 * Derive a YYYY-MM-DD date from a YY.MM.DD(.N) version string.
+	 *
+	 * @param string $version Version string.
+	 * @return string
+	 */
+	public static function date_from_version( $version ) {
+		if ( preg_match( '/^(\d{2})\.(\d{2})\.(\d{2})/', (string) $version, $m ) ) {
+			return '20' . $m[1] . '-' . $m[2] . '-' . $m[3];
+		}
+		return gmdate( 'Y-m-d' );
+	}
+
+	/**
+	 * Format YYYY-MM-DD as a clean readable date string.
+	 *
+	 * @param string $date YYYY-MM-DD string.
+	 * @return string
+	 */
+	public static function format_day_label( $date ) {
+		$ts = strtotime( $date );
+		if ( ! $ts ) {
+			return $date;
+		}
+		return date_i18n( get_option( 'date_format', 'F j, Y' ), $ts );
+	}
+
+	/**
+	 * Render changelog as compact HTML grouped by day (for WP plugin details modal & manifest).
+	 *
+	 * @return string
+	 */
+	public static function render_html_list() {
+		$days = self::get_grouped_by_day();
+		$out  = '';
+
+		foreach ( $days as $day ) {
+			$ver_summary = implode( ', ', $day['versions'] );
+			$out        .= '<h4>' . esc_html( $day['display'] ) . ' (' . esc_html( $ver_summary ) . ')</h4><ul>';
+			foreach ( $day['changes'] as $change ) {
+				$out .= '<li><strong>' . esc_html( $change['type'] ) . ':</strong> ' . esc_html( $change['text'] ) . '</li>';
+			}
+			$out .= '</ul>';
+		}
+
+		return $out;
+	}
+}
