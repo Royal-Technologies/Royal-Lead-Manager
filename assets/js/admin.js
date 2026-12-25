@@ -414,49 +414,75 @@
 		modal(data.flash.type || 'success', data.flash.title || '', data.flash.message);
 	}
 
-	// 2. Instant Client-Side Tab Switching with URL hash persistence
-	$('[data-rlm-tabs]').each(function () {
-		var $group = $(this);
-		var $tabs = $group.find('> .rlm-tabs .rlm-tab');
-		var $panels = $group.find('> .rlm-tab-panel');
-		var $hiddenTabInput = $('#rlm-settings-active-tab');
+	// =========================================================================
+	// Instant AJAX/PJAX Tab Navigation Engine
+	// - Click any top tab (or internal RLM link) without full WP Admin reload
+	// - Hover / focus / pointerdown prefetch for near-0ms switching
+	// - Short-lived view cache (auto-invalidated on any AJAX mutation)
+	// - Browser History (pushState / popstate) + WP sidebar active sync
+	// =========================================================================
+	var VIEW_CACHE_TTL = 20000; // 20 seconds
+	var viewCache = {};
+	var prefetchRequests = {};
+	var hoverTimer = null;
+	var activeNavXhr = null;
+	var currentNavKey = '';
 
-		function activateTab(tabId, pushHash) {
-			if (!tabId) return;
-			var $target = $tabs.filter('[data-tab="' + tabId + '"]');
-			if (!$target.length) return;
-			$tabs.removeClass('is-active');
-			$target.addClass('is-active');
-			$panels.removeClass('is-active');
-			$panels.filter('[data-panel="' + tabId + '"]').addClass('is-active');
-			if ($hiddenTabInput.length && $group.data('rlm-tabs') === 'settings') {
-				$hiddenTabInput.val(tabId);
-			}
-			if (pushHash && window.history && window.history.replaceState) {
-				window.history.replaceState(null, '', '#' + tabId);
-			}
-			if ($.fn.DataTable) {
-				$panels.filter('[data-panel="' + tabId + '"]').find('table.rlm-datatable').each(function () {
-					if ($.fn.DataTable.isDataTable(this)) {
-						$(this).DataTable().columns.adjust();
-					}
-				});
-			}
-		}
+	function invalidateViewCache() {
+		viewCache = {};
+	}
 
-		$tabs.on('click', function () {
-			activateTab($(this).data('tab'), true);
+	// 2. Scoped Client-Side Sub-Tab Switching with URL hash persistence
+	function initSubTabs($scope, hashOverride) {
+		$scope.find('[data-rlm-tabs]').each(function () {
+			var $group = $(this);
+			var $tabs = $group.find('> .rlm-tabs .rlm-tab');
+			var $panels = $group.find('> .rlm-tab-panel');
+			var $hiddenTabInput = $group.find('#rlm-settings-active-tab');
+			if (!$hiddenTabInput.length) {
+				$hiddenTabInput = $('#rlm-settings-active-tab');
+			}
+
+			function activateTab(tabId, pushHash) {
+				if (!tabId) return;
+				var $target = $tabs.filter('[data-tab="' + tabId + '"]');
+				if (!$target.length) return;
+				$tabs.removeClass('is-active');
+				$target.addClass('is-active');
+				$panels.removeClass('is-active');
+				$panels.filter('[data-panel="' + tabId + '"]').addClass('is-active');
+				if ($hiddenTabInput.length && $group.data('rlm-tabs') === 'settings') {
+					$hiddenTabInput.val(tabId);
+				}
+				if (pushHash && window.history && window.history.replaceState) {
+					var base = window.location.pathname + window.location.search;
+					window.history.replaceState(window.history.state, '', base + '#' + tabId);
+				}
+				if ($.fn.DataTable) {
+					$panels.filter('[data-panel="' + tabId + '"]').find('table.rlm-datatable').each(function () {
+						if ($.fn.DataTable.isDataTable(this)) {
+							$(this).DataTable().columns.adjust();
+						}
+					});
+				}
+			}
+
+			$tabs.off('click.rlmSubTab').on('click.rlmSubTab', function () {
+				activateTab($(this).data('tab'), true);
+			});
+
+			var initialHash = (typeof hashOverride === 'string' ? hashOverride : (window.location.hash || '')).replace(/^#/, '');
+			if (initialHash) {
+				activateTab(initialHash, false);
+			}
 		});
+	}
 
-		var initialHash = (window.location.hash || '').replace('#', '');
-		if (initialHash) {
-			activateTab(initialHash, false);
-		}
-	});
-
-	// 3. Initialize local DataTables
-	if ($.fn.DataTable) {
-		$('.rlm-datatable').each(function () {
+	// 3. Local DataTables initializer & safe destroyer
+	function initDataTables($scope) {
+		if (!$.fn.DataTable) return;
+		$scope.find('.rlm-datatable').each(function () {
+			if ($.fn.DataTable.isDataTable(this)) return;
 			var $tbl = $(this);
 			var pageLen = parseInt($tbl.data('page-length'), 10) || 25;
 			var orderCol = $tbl.data('order-col');
@@ -475,6 +501,402 @@
 			$tbl.DataTable(opts);
 		});
 	}
+
+	function destroyDataTables($scope) {
+		if (!$.fn.DataTable) return;
+		$scope.find('table.rlm-datatable').each(function () {
+			if ($.fn.DataTable.isDataTable(this)) {
+				$(this).DataTable().destroy();
+			}
+		});
+	}
+
+	function updateCampSmsCounter() {
+		var $opt = $('#rlm-sms-tpl option:selected');
+		if ($opt.length) {
+			calcSmsCounter($opt.data('body') || '', $('#rlm-camp-sms-counter'));
+		}
+	}
+
+	function syncSmsProviderFields() {
+		if (!$('#rlm-sms-provider').length) return;
+		var p = $('#rlm-sms-provider').val() || 'generic';
+		$('.rlm-sms-username-wrap').toggle(p === 'mimsms' || p === 'bdwebs');
+		$('.rlm-sms-tx-wrap').toggle(p === 'mimsms');
+		$('.rlm-sms-generic-only').toggle(p === 'generic');
+		$('.rlm-sms-generic-field').toggle(p === 'generic' || p === 'bdwebs');
+	}
+
+	function initAutoDrawers($scope, hashOverride) {
+		var $autoLead = $scope.find('.rlm-js-auto-lead-drawer').first();
+		if ($autoLead.length) {
+			var leadMode = $autoLead.data('mode');
+			var autoLeadId = parseInt($autoLead.data('lead-id'), 10) || 0;
+			if (leadMode === 'add') {
+				openAddLeadDrawer();
+			} else if (leadMode === 'edit' && autoLeadId > 0) {
+				openEditLeadDrawer(autoLeadId);
+			}
+		}
+
+		var $autoTpl = $scope.find('.rlm-js-auto-template-drawer').first();
+		if ($autoTpl.length) {
+			var tplData = $autoTpl.data('template');
+			if (typeof tplData === 'string') {
+				try { tplData = JSON.parse(tplData); } catch (err) { tplData = null; }
+			}
+			if (tplData && tplData.id) {
+				openTemplateDrawer(tplData);
+			}
+		}
+
+		var $autoDrawer = $scope.find('.rlm-js-auto-drawer').first();
+		if ($autoDrawer.length && $autoDrawer.data('drawer-id')) {
+			openDrawer($autoDrawer.data('drawer-id'));
+		}
+
+		var pageHash = (typeof hashOverride === 'string' ? hashOverride : (window.location.hash || '')).replace(/^#/, '');
+		if (pageHash === 'tab-email' && $scope.find('#rlm-drawer-email-campaign').length) {
+			openDrawer('rlm-drawer-email-campaign');
+		} else if (pageHash === 'tab-sms' && $scope.find('#rlm-drawer-sms-campaign').length) {
+			openDrawer('rlm-drawer-sms-campaign');
+		}
+	}
+
+	function initView($scope, hashOverride) {
+		initSubTabs($scope, hashOverride);
+		initDataTables($scope);
+		renderClientPreview();
+		updateCampSmsCounter();
+		syncSmsProviderFields();
+		initAutoDrawers($scope, hashOverride);
+	}
+
+	function parseRlmUrl(rawHref) {
+		if (!rawHref) return null;
+		var parsedUrl;
+		try {
+			parsedUrl = new URL(rawHref, window.location.origin);
+		} catch (e) {
+			return null;
+		}
+		if (parsedUrl.origin !== window.location.origin) return null;
+		if (parsedUrl.pathname !== window.location.pathname) return null;
+
+		var page = parsedUrl.searchParams.get('page') || '';
+		if (page !== 'royal-lead-manager' && page.indexOf('rlm-') !== 0) return null;
+
+		// Skip direct exports, update checks, and nonced GET endpoints
+		if (
+			parsedUrl.searchParams.has('rlm_export') ||
+			parsedUrl.searchParams.has('rlm_check_update') ||
+			parsedUrl.searchParams.has('_wpnonce')
+		) {
+			return null;
+		}
+
+		var query = {};
+		var keys = [];
+		parsedUrl.searchParams.forEach(function (val, key) {
+			if (key !== 'page') {
+				query[key] = val;
+				keys.push(key);
+			}
+		});
+		keys.sort();
+
+		var canonicalParts = [];
+		for (var i = 0; i < keys.length; i++) {
+			canonicalParts.push(encodeURIComponent(keys[i]) + '=' + encodeURIComponent(query[keys[i]]));
+		}
+
+		return {
+			url: parsedUrl.pathname + parsedUrl.search + parsedUrl.hash,
+			baseUrl: parsedUrl.pathname + parsedUrl.search,
+			page: page,
+			query: query,
+			hash: parsedUrl.hash ? parsedUrl.hash.replace(/^#/, '') : '',
+			cacheKey: page + (canonicalParts.length ? '?' + canonicalParts.join('&') : '')
+		};
+	}
+
+	function pageSlugFromMenuSlug(menuSlug) {
+		return menuSlug === 'royal-lead-manager' ? 'dashboard' : menuSlug.replace(/^rlm-/, '');
+	}
+
+	function syncNavUI(pageSlug, menuSlug, pageTitle) {
+		var $links = $('.rlm-nav .rlm-nav-link');
+		$links.removeClass('is-active').removeAttr('aria-current');
+		var $active = $links.filter('[data-rlm-nav-slug="' + pageSlug + '"]');
+		if ($active.length) {
+			$active.addClass('is-active').attr('aria-current', 'page');
+			var navEl = $active.closest('.rlm-nav')[0];
+			var linkEl = $active[0];
+			if (navEl && linkEl && navEl.scrollWidth > navEl.clientWidth) {
+				var left = linkEl.offsetLeft - 8;
+				var right = linkEl.offsetLeft + linkEl.offsetWidth + 8;
+				if (left < navEl.scrollLeft || right > navEl.scrollLeft + navEl.clientWidth) {
+					navEl.scrollTo({ left: Math.max(0, left - 24), behavior: 'smooth' });
+				}
+			}
+		}
+
+		if (typeof pageTitle === 'string' && pageTitle !== '') {
+			$('#rlm-page-subtitle').text(pageTitle);
+		}
+
+		var $menu = $('#toplevel_page_royal-lead-manager');
+		if ($menu.length && menuSlug) {
+			var $items = $menu.find('.wp-submenu li');
+			$items.removeClass('current');
+			$items.find('a').removeClass('current').removeAttr('aria-current');
+			var $match = $items.find('a[href$="page=' + menuSlug + '"]');
+			if ($match.length) {
+				$match.addClass('current').attr('aria-current', 'page');
+				$match.closest('li').addClass('current');
+			}
+		}
+
+		$('#rlm-page-content').attr('data-page', pageSlug);
+	}
+
+	function setNavLoading(isLoading) {
+		$('#rlm-nav-progress').toggleClass('is-active', !!isLoading);
+		$('#rlm-page-content').toggleClass('is-loading', !!isLoading);
+	}
+
+	function isCacheFresh(cacheKey) {
+		var entry = viewCache[cacheKey];
+		return !!(entry && (Date.now() - entry.ts) < VIEW_CACHE_TTL);
+	}
+
+	function requestView(parsed) {
+		return ajaxPost({
+			action: 'rlm_load_view',
+			page: parsed.page,
+			query: parsed.query
+		});
+	}
+
+	function prefetchUrl(rawHref) {
+		var parsed = parseRlmUrl(rawHref);
+		if (!parsed || parsed.cacheKey === currentNavKey) return;
+		if (isCacheFresh(parsed.cacheKey) || prefetchRequests[parsed.cacheKey]) return;
+
+		var xhr = requestView(parsed);
+		prefetchRequests[parsed.cacheKey] = xhr;
+
+		xhr.done(function (resp) {
+			if (resp && resp.success && resp.data) {
+				viewCache[parsed.cacheKey] = {
+					ts: Date.now(),
+					data: resp.data
+				};
+			}
+		}).always(function () {
+			delete prefetchRequests[parsed.cacheKey];
+		});
+	}
+
+	function applyView(respData, parsed, opts) {
+		opts = opts || {};
+		var $content = $('#rlm-page-content');
+		if (!$content.length) {
+			window.location.href = parsed.url;
+			return;
+		}
+
+		// Ensure any open drawer inside swapped content doesn't leave scroll locked
+		$content.find('.rlm-drawer-overlay.is-open').each(function () {
+			closeDrawer($(this));
+		});
+		destroyDataTables($content);
+
+		var temp = document.createElement('div');
+		temp.innerHTML = respData.html || '';
+		if (document.getElementById('royal-hub-about-css')) {
+			var dupStyle = temp.querySelector('#royal-hub-about-css');
+			if (dupStyle && dupStyle.parentNode) {
+				dupStyle.parentNode.removeChild(dupStyle);
+			}
+		}
+
+		$content.empty();
+		while (temp.firstChild) {
+			$content[0].appendChild(temp.firstChild);
+		}
+
+		syncNavUI(respData.page, respData.menu_slug, respData.page_title);
+		setNavLoading(false);
+
+		$content.removeClass('is-entered');
+		void $content[0].offsetWidth;
+		$content.addClass('is-entered');
+
+		if (opts.historyMode === 'push' && window.history && window.history.pushState) {
+			window.history.pushState({ rlmUrl: parsed.url }, '', parsed.url);
+		} else if (opts.historyMode === 'replace' && window.history && window.history.replaceState) {
+			window.history.replaceState({ rlmUrl: parsed.url }, '', parsed.url);
+		}
+
+		currentNavKey = parsed.cacheKey;
+		initView($content, parsed.hash);
+
+		if (!opts.preserveScroll && window.scrollY > 180) {
+			window.scrollTo({ top: 0, behavior: 'smooth' });
+		}
+	}
+
+	function navigateTo(rawHref, opts) {
+		opts = opts || {};
+		var parsed = parseRlmUrl(rawHref);
+		if (!parsed) {
+			window.location.href = rawHref;
+			return;
+		}
+
+		var historyMode = opts.historyMode || 'push';
+
+		if (!opts.force && parsed.cacheKey === currentNavKey) {
+			if (parsed.hash) {
+				initSubTabs($('#rlm-page-content'), parsed.hash);
+				initAutoDrawers($('#rlm-page-content'), parsed.hash);
+				if (window.history && window.history.replaceState) {
+					window.history.replaceState({ rlmUrl: parsed.url }, '', parsed.url);
+				}
+				return;
+			}
+			opts.force = true;
+		}
+
+		if (!opts.force && isCacheFresh(parsed.cacheKey)) {
+			if (activeNavXhr) {
+				activeNavXhr.abort();
+				activeNavXhr = null;
+			}
+			applyView(viewCache[parsed.cacheKey].data, parsed, {
+				historyMode: historyMode,
+				preserveScroll: opts.preserveScroll
+			});
+			return;
+		}
+
+		syncNavUI(pageSlugFromMenuSlug(parsed.page), parsed.page, '');
+		setNavLoading(true);
+
+		if (activeNavXhr) {
+			activeNavXhr.abort();
+			activeNavXhr = null;
+		}
+
+		var xhr = prefetchRequests[parsed.cacheKey] || requestView(parsed);
+		activeNavXhr = xhr;
+
+		xhr.done(function (resp) {
+			if (activeNavXhr !== xhr) return;
+			if (resp && resp.success && resp.data) {
+				viewCache[parsed.cacheKey] = {
+					ts: Date.now(),
+					data: resp.data
+				};
+				applyView(resp.data, parsed, {
+					historyMode: historyMode,
+					preserveScroll: opts.preserveScroll
+				});
+			} else {
+				window.location.href = parsed.url;
+			}
+		}).fail(function (jqXHR, textStatus) {
+			if (textStatus === 'abort' || activeNavXhr !== xhr) return;
+			window.location.href = parsed.url;
+		}).always(function () {
+			if (activeNavXhr === xhr) {
+				activeNavXhr = null;
+				setNavLoading(false);
+			}
+		});
+	}
+
+	function reloadCurrentView(preserveScroll) {
+		invalidateViewCache();
+		navigateTo(window.location.href, {
+			force: true,
+			historyMode: 'replace',
+			preserveScroll: !!preserveScroll
+		});
+	}
+
+	var initialParsed = parseRlmUrl(window.location.href);
+	if (initialParsed) {
+		currentNavKey = initialParsed.cacheKey;
+		if (window.history && window.history.replaceState) {
+			window.history.replaceState({ rlmUrl: initialParsed.url }, '', initialParsed.url);
+		}
+	}
+
+	initView($(document));
+
+	// Hover / focus / pointerdown prefetch for instant switching
+	var prefetchSelector = '.rlm-nav .rlm-nav-link, .rlm-topbar-actions a, .rlm-pill-bar a';
+	$(document).on('mouseenter focus', prefetchSelector, function () {
+		var href = this.getAttribute('href');
+		if (!href) return;
+		clearTimeout(hoverTimer);
+		hoverTimer = setTimeout(function () {
+			prefetchUrl(href);
+		}, 60);
+	});
+	$(document).on('mouseleave blur', prefetchSelector, function () {
+		clearTimeout(hoverTimer);
+	});
+	$(document).on('pointerdown', prefetchSelector, function () {
+		var href = this.getAttribute('href');
+		if (href) prefetchUrl(href);
+	});
+
+	// Intercept internal RLM link clicks inside .rlm-app
+	$(document).on('click', '.rlm-app a[href]', function (e) {
+		if (e.isDefaultPrevented()) return;
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		if (this.hasAttribute('download') || this.hasAttribute('data-no-pjax')) return;
+		var target = this.getAttribute('target');
+		if (target && target !== '_self') return;
+
+		var href = this.getAttribute('href');
+		if (!href || href.charAt(0) === '#') return;
+		var parsed = parseRlmUrl(href);
+		if (!parsed) return;
+
+		e.preventDefault();
+		navigateTo(parsed.url, { historyMode: 'push' });
+	});
+
+	// Intercept GET filter bar form on Leads screen
+	$(document).on('submit', '.rlm-page-content form.rlm-filter-bar', function (e) {
+		var method = (this.getAttribute('method') || 'get').toLowerCase();
+		if (method !== 'get') return;
+		var actionUrl = this.getAttribute('action') || window.location.pathname;
+		var serialized = $(this).serialize();
+		var targetUrl = actionUrl + (serialized ? '?' + serialized : '');
+		if (!parseRlmUrl(targetUrl)) return;
+
+		e.preventDefault();
+		navigateTo(targetUrl, { force: true, historyMode: 'push' });
+	});
+
+	// Browser Back / Forward support
+	window.addEventListener('popstate', function () {
+		var parsed = parseRlmUrl(window.location.href);
+		if (!parsed) return;
+		if (parsed.cacheKey === currentNavKey) {
+			if (parsed.hash) {
+				initSubTabs($('#rlm-page-content'), parsed.hash);
+				initAutoDrawers($('#rlm-page-content'), parsed.hash);
+			}
+			return;
+		}
+		navigateTo(parsed.url, { historyMode: 'none' });
+	});
 
 	// 4. Leads Bulk Actions UI
 	$(document).on('change', '#rlm-check-all', function () {
@@ -560,6 +982,7 @@
 			if (!res.isConfirmed) return;
 			ajaxPost({ action: 'rlm_lead_delete', lead_id: leadId }).done(function (resp) {
 				if (resp.success) {
+					invalidateViewCache();
 					var $tbl = $row.closest('table.rlm-datatable');
 					if ($.fn.DataTable && $.fn.DataTable.isDataTable($tbl)) {
 						$tbl.DataTable().row($row).remove().draw();
@@ -585,7 +1008,7 @@
 				if (resp.data.count === 0) {
 					modal('info', 'No New Leads', 'There are no eligible leads with status "New" matching your filter.');
 				} else {
-					window.location.reload();
+					reloadCurrentView(false);
 				}
 			} else {
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
@@ -620,6 +1043,7 @@
 			message: msg
 		}).done(function (resp) {
 			if (resp.success) {
+				invalidateViewCache();
 				$card.addClass('is-done is-state-' + act);
 				$card.find('.rlm-batch-state-badge')
 					.removeClass('rlm-badge-neutral')
@@ -654,6 +1078,7 @@
 				didOpen: function () {
 					$('#rlm-swal-no-wa').on('click', function () {
 						ajaxPost({ action: 'rlm_batch_action', lead_id: leadId, batch_action: 'no_whatsapp' }).done(function () {
+							invalidateViewCache();
 							Swal.close();
 							toast('info', 'Marked as No WhatsApp');
 						});
@@ -662,10 +1087,12 @@
 			}).then(function (r) {
 				if (r.isConfirmed) {
 					ajaxPost({ action: 'rlm_batch_action', lead_id: leadId, batch_action: 'sent' }).done(function () {
+						invalidateViewCache();
 						toast('success', 'Marked Sent (follow-up +2 days)');
 					});
 				} else if (r.isDenied) {
 					ajaxPost({ action: 'rlm_batch_action', lead_id: leadId, batch_action: 'replied' }).done(function () {
+						invalidateViewCache();
 						toast('success', 'Marked Replied');
 					});
 				}
@@ -702,6 +1129,7 @@
 		};
 		ajaxPost(payload).done(function (resp) {
 			if (resp.success) {
+				invalidateViewCache();
 				var statusText = $form.find('[name="status"] option:selected').text();
 				var waText = $form.find('[name="whatsapp_status"] option:selected').text();
 				var followupVal = payload.next_followup || '—';
@@ -733,6 +1161,7 @@
 		};
 		ajaxPost(payload).done(function (resp) {
 			if (resp.success) {
+				invalidateViewCache();
 				$('#rlm-timeline-empty').remove();
 				var a = resp.data;
 				var $item = $('<div class="rlm-timeline-item">')
@@ -762,6 +1191,7 @@
 		var $row = $(this).closest('tr');
 		ajaxPost({ action: 'rlm_followup_done', lead_id: leadId, mode: 'done' }).done(function (resp) {
 			if (resp.success) {
+				invalidateViewCache();
 				var $tbl = $row.closest('table.rlm-datatable');
 				if ($.fn.DataTable && $.fn.DataTable.isDataTable($tbl)) {
 					$tbl.DataTable().row($row).remove().draw();
@@ -785,22 +1215,15 @@
 				ajaxPost({ action: 'rlm_followup_done', lead_id: leadId, mode: 'reschedule', next_date: r.value }).done(function (resp) {
 					if (resp.success) {
 						toast('success', 'Rescheduled to ' + r.value);
-						setTimeout(function () { window.location.reload(); }, 600);
+						reloadCurrentView(true);
 					}
 				});
 			}
 		});
 	});
 
-	// 10. Campaign SMS template live counter
-	function updateCampSmsCounter() {
-		var $opt = $('#rlm-sms-tpl option:selected');
-		if ($opt.length) {
-			calcSmsCounter($opt.data('body') || '', $('#rlm-camp-sms-counter'));
-		}
-	}
+	// 10. Campaign SMS template live counter (delegated)
 	$(document).on('change', '#rlm-sms-tpl', updateCampSmsCounter);
-	updateCampSmsCounter();
 
 	// 11. Campaigns: Segment count, test email, SMS balance, process queue, status toggle
 	$(document).on('click', '.rlm-js-check-segment', function () {
@@ -874,7 +1297,7 @@
 			if (resp.success) {
 				var s = resp.data;
 				modal('success', 'Queue Processed', 'Processed: ' + s.processed + ' · Sent: ' + s.sent + ' · Failed: ' + s.failed + ' · Skipped: ' + s.skipped)
-					.then(function () { window.location.reload(); });
+					.then(function () { reloadCurrentView(true); });
 			}
 		}).always(function () {
 			$btn.prop('disabled', false);
@@ -887,23 +1310,13 @@
 		ajaxPost({ action: 'rlm_campaign_status', campaign_id: id, status: st }).done(function (resp) {
 			if (resp.success) {
 				toast('success', 'Campaign ' + st);
-				setTimeout(function () { window.location.reload(); }, 500);
+				reloadCurrentView(true);
 			}
 		});
 	});
 
 	// 12. Settings: Dynamic SMS Provider fields (synced with eSMS drivers)
-	function syncSmsProviderFields() {
-		var p = $('#rlm-sms-provider').val() || 'generic';
-		$('.rlm-sms-username-wrap').toggle(p === 'mimsms' || p === 'bdwebs');
-		$('.rlm-sms-tx-wrap').toggle(p === 'mimsms');
-		$('.rlm-sms-generic-only').toggle(p === 'generic');
-		$('.rlm-sms-generic-field').toggle(p === 'generic' || p === 'bdwebs');
-	}
-	if ($('#rlm-sms-provider').length) {
-		$(document).on('change', '#rlm-sms-provider', syncSmsProviderFields);
-		syncSmsProviderFields();
-	}
+	$(document).on('change', '#rlm-sms-provider', syncSmsProviderFields);
 
 	// 13. REST API Key Regenerate / Revoke
 	$(document).on('click', '#rlm-regen-key-btn', function () {
@@ -917,6 +1330,7 @@
 			if (!r.isConfirmed) return;
 			ajaxPost({ action: 'rlm_regenerate_api_key' }).done(function (resp) {
 				if (resp.success) {
+					invalidateViewCache();
 					$('#rlm-api-key-prefix').text(resp.data.prefix);
 					Swal.fire({
 						icon: 'success',
@@ -940,6 +1354,7 @@
 			if (!r.isConfirmed) return;
 			ajaxPost({ action: 'rlm_revoke_api_key' }).done(function (resp) {
 				if (resp.success) {
+					invalidateViewCache();
 					$('#rlm-api-key-prefix').text('No active key');
 					toast('success', 'API key revoked');
 				}
@@ -947,40 +1362,7 @@
 		});
 	});
 
-	// 14. Auto-open drawers when navigating via direct URLs (?action=add, ?edit=ID, ?step=map, #tab-email/#tab-sms)
-	var $autoLead = $('.rlm-js-auto-lead-drawer').first();
-	if ($autoLead.length) {
-		var leadMode = $autoLead.data('mode');
-		var autoLeadId = parseInt($autoLead.data('lead-id'), 10) || 0;
-		if (leadMode === 'add') {
-			openAddLeadDrawer();
-		} else if (leadMode === 'edit' && autoLeadId > 0) {
-			openEditLeadDrawer(autoLeadId);
-		}
-	}
-
-	var $autoTpl = $('.rlm-js-auto-template-drawer').first();
-	if ($autoTpl.length) {
-		var tplData = $autoTpl.data('template');
-		if (typeof tplData === 'string') {
-			try { tplData = JSON.parse(tplData); } catch (err) { tplData = null; }
-		}
-		if (tplData && tplData.id) {
-			openTemplateDrawer(tplData);
-		}
-	}
-
-	var $autoDrawer = $('.rlm-js-auto-drawer').first();
-	if ($autoDrawer.length && $autoDrawer.data('drawer-id')) {
-		openDrawer($autoDrawer.data('drawer-id'));
-	}
-
-	var pageHash = (window.location.hash || '').replace('#', '');
-	if (pageHash === 'tab-email' && $('#rlm-drawer-email-campaign').length) {
-		openDrawer('rlm-drawer-email-campaign');
-	} else if (pageHash === 'tab-sms' && $('#rlm-drawer-sms-campaign').length) {
-		openDrawer('rlm-drawer-sms-campaign');
-	}
+	// 14. Auto-open drawers are initialized inside initView() above.
 	// 15. Merge duplicate leads
 	$(document).on('click', '.rlm-js-merge-dup', function () {
 		var $btn = $(this);
@@ -1000,7 +1382,7 @@
 			ajaxPost({ action: 'rlm_merge_duplicates', primary_id: primaryId, secondary_id: secondaryId }).done(function (resp) {
 				if (resp.success) {
 					toast('success', 'Leads merged successfully');
-					setTimeout(function () { window.location.reload(); }, 600);
+					reloadCurrentView(true);
 				} else {
 					modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Merge failed.');
 					$btn.prop('disabled', false);
@@ -1018,7 +1400,7 @@
 		ajaxPost({ action: 'rlm_retry_campaign', campaign_id: campaignId }).done(function (resp) {
 			if (resp.success) {
 				toast('success', resp.data.message || 'Re-queued for retry');
-				setTimeout(function () { window.location.reload(); }, 600);
+				reloadCurrentView(true);
 			} else {
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
 				$btn.prop('disabled', false);
@@ -1047,6 +1429,7 @@
 		$btn.prop('disabled', true);
 		ajaxPost({ action: 'rlm_sync_wc' }).done(function (resp) {
 			if (resp.success) {
+				invalidateViewCache();
 				modal('success', 'WooCommerce Sync', resp.data.message || 'Done.');
 			} else {
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
@@ -1059,6 +1442,7 @@
 	// 19. Dismiss onboarding banner
 	$(document).on('click', '.rlm-js-dismiss-onboarding', function () {
 		$('#rlm-onboarding-card').slideUp(200);
+		invalidateViewCache();
 		ajaxPost({ action: 'rlm_dismiss_onboarding' });
 	});
 
@@ -1121,6 +1505,7 @@
 
 		ajaxPost({ action: 'rlm_lead_quick_update', lead_id: leadId, status: newStatus }).done(function (resp) {
 			if (resp.success) {
+				invalidateViewCache();
 				toast('success', 'Status updated');
 			} else {
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Update failed.');

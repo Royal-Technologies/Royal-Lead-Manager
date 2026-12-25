@@ -145,18 +145,23 @@ class RLM_Admin {
 			true
 		);
 
-		// Plugin design system & JS.
+		// Plugin design system & JS (append filemtime so browser never serves stale cached assets).
+		$css_path = RLM_PLUGIN_DIR . 'assets/css/admin.css';
+		$js_path  = RLM_PLUGIN_DIR . 'assets/js/admin.js';
+		$css_ver  = RLM_VERSION . '.' . ( file_exists( $css_path ) ? filemtime( $css_path ) : '0' );
+		$js_ver   = RLM_VERSION . '.' . ( file_exists( $js_path ) ? filemtime( $js_path ) : '0' );
+
 		wp_enqueue_style(
 			'rlm-admin',
 			RLM_PLUGIN_URL . 'assets/css/admin.css',
 			array( 'rlm-sweetalert2', 'rlm-datatables' ),
-			RLM_VERSION
+			$css_ver
 		);
 		wp_enqueue_script(
 			'rlm-admin',
 			RLM_PLUGIN_URL . 'assets/js/admin.js',
 			array( 'jquery', 'rlm-sweetalert2', 'rlm-datatables' ),
-			RLM_VERSION,
+			$js_ver,
 			true
 		);
 

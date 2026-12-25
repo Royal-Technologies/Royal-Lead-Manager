@@ -22,6 +22,16 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.25.3',
+				'date'    => '2026-12-25',
+				'changes' => array(
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Removed a stray closing PHP tag in the dashboard template that caused the onboarding visibility assignment to render as raw text.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.25.2',
 				'date'    => '2026-12-25',
 				'changes' => array(

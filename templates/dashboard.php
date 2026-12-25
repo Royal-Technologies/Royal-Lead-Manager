@@ -95,7 +95,6 @@ foreach ( $chart_data as $pt ) {
 		$max_act = (int) $pt['count'];
 	}
 }
-?>
 
 $show_onboarding = ( (int) $stats['total'] === 0 && ! get_user_meta( get_current_user_id(), 'rlm_onboarding_dismissed', true ) );
 ?>

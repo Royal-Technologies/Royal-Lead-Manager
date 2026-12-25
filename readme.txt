@@ -4,7 +4,7 @@ Tags: leads, crm, whatsapp, email campaign, sms, bangladesh
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 26.12.25.2
+Stable tag: 26.12.25.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,8 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 
 == Changelog ==
 
-= December 25, 2026 (26.12.25.2, 26.12.25.1, 26.12.25) =
+= December 25, 2026 (26.12.25.3, 26.12.25.2, 26.12.25.1, 26.12.25) =
+* Fix: Removed a stray closing PHP tag in the dashboard template that caused the onboarding visibility assignment to render as raw text.
 * Feature: Added lead tags, custom fields (up to 20), lead scoring (0-100 Hot/Warm/Cold), duplicate detection & merge, extended bulk actions, and drag-and-drop Kanban pipeline view.
 * Feature: Added native Excel (.xlsx) export, JSON backup & merge-restore, campaign Retry Failed with delivery progress bar, daily follow-up email digest, and WordPress dashboard widget.
 * Feature: Added auto lead capture integrations for Rafin Addons Pro Forms, Contact Form 7, WPForms, Elementor Pro Forms, WooCommerce orders, inbound REST webhook (/rlm/v1/webhook/form), and signed outbound webhooks with Test button.
