@@ -12,14 +12,15 @@
 
 	function toast(icon, title, text) {
 		if (window.Swal) {
+			var resolvedIcon = icon || 'success';
 			Swal.fire({
 				toast: true,
 				position: 'top-end',
-				icon: icon || 'success',
+				icon: resolvedIcon,
 				title: title || '',
 				text: text || '',
 				showConfirmButton: false,
-				timer: 3200,
+				timer: resolvedIcon === 'success' ? 1500 : 3200,
 				timerProgressBar: true
 			});
 		}
@@ -27,7 +28,12 @@
 
 	function modal(icon, title, text) {
 		if (window.Swal) {
-			return Swal.fire({ icon: icon, title: title, text: text, confirmButtonColor: '#2563eb' });
+			var opts = { icon: icon, title: title, text: text, confirmButtonColor: '#2563eb' };
+			if (icon === 'success') {
+				opts.timer = 1500;
+				opts.timerProgressBar = true;
+			}
+			return Swal.fire(opts);
 		}
 		return Promise.resolve();
 	}
