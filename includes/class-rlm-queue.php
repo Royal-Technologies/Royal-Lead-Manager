@@ -324,6 +324,33 @@ class RLM_Queue {
 	}
 
 	/**
+	 * Re-queue failed items for a campaign so WP-Cron retries sending them.
+	 *
+	 * @param int $campaign_id Campaign ID.
+	 * @return int Number of queue rows reset to pending.
+	 */
+	public static function retry_failed( $campaign_id ) {
+		global $wpdb;
+		$campaign_id = absint( $campaign_id );
+		if ( ! $campaign_id ) {
+			return 0;
+		}
+		$table   = RLM_DB::table( 'queue' );
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = 'pending', error = '', sent_at = NULL WHERE campaign_id = %d AND status = 'failed' AND attempts < %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$campaign_id,
+				self::MAX_FAILURES_BEFORE_EXCLUDE
+			)
+		);
+		if ( $updated > 0 ) {
+			RLM_Campaigns::set_status( $campaign_id, 'running' );
+			RLM_Campaigns::sync_counters( $campaign_id );
+		}
+		return (int) $updated;
+	}
+
+	/**
 	 * Auto-exclude a lead once it reaches 3 failed/bounced queue sends.
 	 *
 	 * @param int $lead_id Lead ID.

@@ -243,6 +243,135 @@ class RLM_Helpers {
 	}
 
 	/**
+	 * Fine-grained permission map (permission key => WordPress capability).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function permission_caps() {
+		return array(
+			'settings'  => 'rlm_manage_settings',
+			'delete'    => 'rlm_delete_leads',
+			'export'    => 'rlm_export_leads',
+			'campaigns' => 'rlm_send_campaigns',
+			'import'    => 'rlm_import_leads',
+		);
+	}
+
+	/**
+	 * Check a fine-grained permission. Administrators (manage_options) always pass.
+	 * Every permission also requires base access to the plugin.
+	 *
+	 * @param string $permission One of settings, delete, export, campaigns, import. 'manage' = base access.
+	 * @return bool
+	 */
+	public static function can( $permission = 'manage' ) {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		if ( ! current_user_can( RLM_CAPABILITY ) ) {
+			return false;
+		}
+		if ( 'manage' === $permission ) {
+			return true;
+		}
+		$map = self::permission_caps();
+		return isset( $map[ $permission ] ) && current_user_can( $map[ $permission ] );
+	}
+
+	/**
+	 * Write an entry to the plugin audit log (activities table with lead_id = 0).
+	 *
+	 * @param string $event   Short event key (e.g. settings_saved, api_key_regenerated).
+	 * @param string $message Human readable detail.
+	 * @param int    $user_id Optional user ID (defaults to current user).
+	 * @return int|false
+	 */
+	public static function audit( $event, $message = '', $user_id = null ) {
+		global $wpdb;
+
+		if ( null === $user_id ) {
+			$user_id = get_current_user_id();
+		}
+
+		$body = sanitize_key( $event );
+		if ( '' !== (string) $message ) {
+			$body .= ': ' . sanitize_text_field( (string) $message );
+		}
+
+		$ok = $wpdb->insert(
+			RLM_DB::table( 'activities' ),
+			array(
+				'lead_id'    => 0,
+				'user_id'    => absint( $user_id ),
+				'type'       => 'audit',
+				'body'       => $body,
+				'created_at' => self::now(),
+			),
+			array( '%d', '%d', '%s', '%s', '%s' )
+		);
+
+		return $ok ? (int) $wpdb->insert_id : false;
+	}
+
+	/**
+	 * Normalize a free-form tag list (array or comma/newline separated) into clean slugs-with-spaces.
+	 * Tags are lowercase, trimmed, max 40 characters, deduplicated, and limited to 30 per lead.
+	 *
+	 * @param string|array $input Raw tags.
+	 * @return string[]
+	 */
+	public static function normalize_tags( $input ) {
+		if ( is_array( $input ) ) {
+			$items = $input;
+		} else {
+			$items = preg_split( '/[\r\n,]+/', (string) $input );
+		}
+		$clean = array();
+		foreach ( (array) $items as $item ) {
+			$tag = trim( sanitize_text_field( (string) $item ) );
+			$tag = function_exists( 'mb_strtolower' ) ? mb_strtolower( $tag, 'UTF-8' ) : strtolower( $tag );
+			$tag = trim( str_replace( ',', '', $tag ) );
+			if ( function_exists( 'mb_substr' ) ) {
+				$tag = mb_substr( $tag, 0, 40, 'UTF-8' );
+			} else {
+				$tag = substr( $tag, 0, 40 );
+			}
+			if ( '' !== $tag && ! in_array( $tag, $clean, true ) ) {
+				$clean[] = $tag;
+			}
+			if ( count( $clean ) >= 30 ) {
+				break;
+			}
+		}
+		return $clean;
+	}
+
+	/**
+	 * Encode a tag array into the stored ',tag1,tag2,' form (searchable with LIKE '%,tag,%').
+	 *
+	 * @param string[] $tags Normalized tags.
+	 * @return string
+	 */
+	public static function encode_tags( $tags ) {
+		$tags = self::normalize_tags( $tags );
+		return empty( $tags ) ? '' : ',' . implode( ',', $tags ) . ',';
+	}
+
+	/**
+	 * Decode stored tag string into an array.
+	 *
+	 * @param string|null $stored Stored tag string.
+	 * @return string[]
+	 */
+	public static function decode_tags( $stored ) {
+		$stored = trim( (string) $stored, " ,\t\n\r" );
+		if ( '' === $stored ) {
+			return array();
+		}
+		return array_values( array_filter( array_map( 'trim', explode( ',', $stored ) ), 'strlen' ) );
+	}
+
+	/**
 	 * Parse newline-separated or comma-separated settings entries into a clean array.
 	 *
 	 * @param string|array $input Raw input.
@@ -391,6 +520,10 @@ class RLM_Helpers {
 			'sms_sent'      => __( 'SMS Sent', 'royal-lead-manager' ),
 			'call'          => __( 'Call', 'royal-lead-manager' ),
 			'demo'          => __( 'Demo', 'royal-lead-manager' ),
+			'form_submit'   => __( 'Form Submission', 'royal-lead-manager' ),
+			'merge'         => __( 'Merged', 'royal-lead-manager' ),
+			'order'         => __( 'Order', 'royal-lead-manager' ),
+			'reminder'      => __( 'Reminder', 'royal-lead-manager' ),
 		);
 	}
 }

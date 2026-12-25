@@ -1,6 +1,7 @@
 <?php
 /**
- * Lead detail view with profile card, manual WhatsApp composer, quick status/follow-up, and activity timeline.
+ * Lead detail view with profile card, manual WhatsApp composer, read-only quick summary,
+ * activity timeline, and right-slide-over drawers for Quick Update & Log Activity.
  *
  * @package Royal_Lead_Manager
  *
@@ -19,6 +20,12 @@ $activity_types = RLM_Helpers::get_activity_type_labels();
 $default_wa_msg = ! empty( $wa_templates ) ? RLM_Templates::render( $wa_templates[0]['body'], $lead ) : '';
 $wa_url         = RLM_Helpers::build_whatsapp_url( $lead['phone'], $default_wa_msg );
 $assigned_user  = ! empty( $lead['assigned_to'] ) ? get_userdata( (int) $lead['assigned_to'] ) : false;
+$wa_labels      = array(
+	'unknown' => __( 'Unknown', 'royal-lead-manager' ),
+	'yes'     => __( 'Yes', 'royal-lead-manager' ),
+	'no'      => __( 'No', 'royal-lead-manager' ),
+);
+$wa_label       = isset( $wa_labels[ $lead['whatsapp_status'] ] ) ? $wa_labels[ $lead['whatsapp_status'] ] : ucfirst( $lead['whatsapp_status'] );
 ?>
 
 <div class="rlm-grid-detail">
@@ -34,15 +41,21 @@ $assigned_user  = ! empty( $lead['assigned_to'] ) ? get_userdata( (int) $lead['a
 						<span class="rlm-badge rlm-badge-soft">
 							<?php echo esc_html( isset( $rlm_types[ $lead['type'] ] ) ? $rlm_types[ $lead['type'] ] : $lead['type'] ); ?>
 						</span>
-						<?php if ( ! empty( $lead['opt_out'] ) ) : ?>
-							<span class="rlm-badge rlm-badge-danger"><?php esc_html_e( 'Opted Out', 'royal-lead-manager' ); ?></span>
-						<?php endif; ?>
+						<?php
+						$rlm_score_val = isset( $lead['score'] ) ? (int) $lead['score'] : 0;
+						$rlm_s_bucket  = RLM_Scoring::bucket( $rlm_score_val );
+						$rlm_s_cls     = 'hot' === $rlm_s_bucket['key'] ? 'rlm-badge-danger' : ( 'warm' === $rlm_s_bucket['key'] ? 'rlm-badge-warning' : 'rlm-badge-neutral' );
+						?>
+						<span class="rlm-badge <?php echo esc_attr( $rlm_s_cls ); ?>">
+							<?php echo esc_html( $rlm_score_val . ' pts · ' . $rlm_s_bucket['label'] ); ?>
+						</span>
+						<span class="rlm-badge rlm-badge-danger" id="rlm-detail-optout-badge" style="<?php echo ! empty( $lead['opt_out'] ) ? '' : 'display:none;'; ?>"><?php esc_html_e( 'Opted Out', 'royal-lead-manager' ); ?></span>
 					</div>
 				</div>
 				<div class="rlm-btn-group">
-					<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'edit', 'id' => $lead['id'] ) ) ); ?>" class="rlm-btn rlm-btn-outline">
+					<button type="button" class="rlm-btn rlm-btn-outline rlm-js-open-lead-edit" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
 						<span class="dashicons dashicons-edit"></span> <?php esc_html_e( 'Edit', 'royal-lead-manager' ); ?>
-					</a>
+					</button>
 					<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads' ) ); ?>" class="rlm-btn rlm-btn-ghost">&larr; <?php esc_html_e( 'Back', 'royal-lead-manager' ); ?></a>
 				</div>
 			</div>
@@ -59,6 +72,41 @@ $assigned_user  = ! empty( $lead['assigned_to'] ) ? get_userdata( (int) $lead['a
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Website', 'royal-lead-manager' ); ?></span><strong><?php echo $lead['website'] ? '<a href="' . esc_url( $lead['website'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $lead['website'] ) . '</a>' : '—'; ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Facebook', 'royal-lead-manager' ); ?></span><strong><?php echo $lead['facebook'] ? '<a href="' . esc_url( $lead['facebook'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open Page', 'royal-lead-manager' ) . '</a>' : '—'; ?></strong></div>
 			</div>
+
+			<?php
+			$rlm_lead_tags = RLM_Helpers::decode_tags( isset( $lead['tags'] ) ? $lead['tags'] : '' );
+			if ( ! empty( $rlm_lead_tags ) ) :
+				?>
+				<div class="rlm-detail-block">
+					<span class="rlm-detail-label"><?php esc_html_e( 'Tags', 'royal-lead-manager' ); ?></span>
+					<div class="rlm-chip-row" style="margin-top:6px;">
+						<?php foreach ( $rlm_lead_tags as $tg ) : ?>
+							<span class="rlm-badge rlm-badge-neutral">#<?php echo esc_html( $tg ); ?></span>
+						<?php endforeach; ?>
+					</div>
+				</div>
+			<?php endif; ?>
+
+			<?php
+			$rlm_cf_defs = RLM_Settings::get_custom_fields();
+			$rlm_cf_vals = RLM_Leads::get_custom_fields_of( $lead );
+			$rlm_cf_show = array();
+			foreach ( $rlm_cf_defs as $cf_k => $cf_lbl ) {
+				if ( isset( $rlm_cf_vals[ $cf_k ] ) && '' !== $rlm_cf_vals[ $cf_k ] ) {
+					$rlm_cf_show[ $cf_lbl ] = $rlm_cf_vals[ $cf_k ];
+				}
+			}
+			if ( ! empty( $rlm_cf_show ) ) :
+				?>
+				<div class="rlm-detail-block">
+					<span class="rlm-detail-label"><?php esc_html_e( 'Custom Fields', 'royal-lead-manager' ); ?></span>
+					<div class="rlm-detail-grid" style="margin-top:6px;">
+						<?php foreach ( $rlm_cf_show as $cf_lbl => $cf_val ) : ?>
+							<div><span class="rlm-detail-label"><?php echo esc_html( $cf_lbl ); ?></span><strong><?php echo esc_html( $cf_val ); ?></strong></div>
+						<?php endforeach; ?>
+					</div>
+				</div>
+			<?php endif; ?>
 
 			<?php if ( ! empty( $lead['address'] ) ) : ?>
 				<div class="rlm-detail-block">
@@ -92,21 +140,10 @@ $assigned_user  = ! empty( $lead['assigned_to'] ) ? get_userdata( (int) $lead['a
 		<section class="rlm-card">
 			<div class="rlm-card-header">
 				<h2><?php esc_html_e( 'Activity Timeline', 'royal-lead-manager' ); ?></h2>
-			</div>
-
-			<form id="rlm-add-activity-form" class="rlm-activity-form" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
-				<div class="rlm-activity-form-row">
-					<select name="type" class="rlm-select">
-						<?php foreach ( $activity_types as $slug => $label ) : ?>
-							<option value="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( $label ); ?></option>
-						<?php endforeach; ?>
-					</select>
-					<textarea name="body" rows="2" class="rlm-textarea" placeholder="<?php esc_attr_e( 'Write a note, call summary, or demo update...', 'royal-lead-manager' ); ?>" required></textarea>
-				</div>
-				<button type="submit" class="rlm-btn rlm-btn-primary">
+				<button type="button" class="rlm-btn rlm-btn-primary rlm-btn-sm" data-rlm-drawer-open="rlm-drawer-activity">
 					<span class="dashicons dashicons-plus-alt"></span> <?php esc_html_e( 'Log Activity', 'royal-lead-manager' ); ?>
 				</button>
-			</form>
+			</div>
 
 			<div class="rlm-timeline" id="rlm-timeline">
 				<?php if ( empty( $activities ) ) : ?>
@@ -137,39 +174,29 @@ $assigned_user  = ! empty( $lead['assigned_to'] ) ? get_userdata( (int) $lead['a
 	<aside>
 		<section class="rlm-card">
 			<div class="rlm-card-header">
-				<h2><?php esc_html_e( 'Quick Update', 'royal-lead-manager' ); ?></h2>
-			</div>
-			<form id="rlm-quick-update-form" class="rlm-stack-form" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
-				<div class="rlm-field">
-					<label><?php esc_html_e( 'Status', 'royal-lead-manager' ); ?></label>
-					<select name="status" class="rlm-select">
-						<?php foreach ( $rlm_statuses as $slug => $label ) : ?>
-							<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $lead['status'], $slug ); ?>><?php echo esc_html( $label ); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</div>
-				<div class="rlm-field">
-					<label><?php esc_html_e( 'WhatsApp Status', 'royal-lead-manager' ); ?></label>
-					<select name="whatsapp_status" class="rlm-select">
-						<option value="unknown" <?php selected( $lead['whatsapp_status'], 'unknown' ); ?>><?php esc_html_e( 'Unknown', 'royal-lead-manager' ); ?></option>
-						<option value="yes" <?php selected( $lead['whatsapp_status'], 'yes' ); ?>><?php esc_html_e( 'Yes', 'royal-lead-manager' ); ?></option>
-						<option value="no" <?php selected( $lead['whatsapp_status'], 'no' ); ?>><?php esc_html_e( 'No', 'royal-lead-manager' ); ?></option>
-					</select>
-				</div>
-				<div class="rlm-field">
-					<label><?php esc_html_e( 'Next Follow-up Date', 'royal-lead-manager' ); ?></label>
-					<input type="date" name="next_followup" value="<?php echo esc_attr( $lead['next_followup'] ? $lead['next_followup'] : '' ); ?>" class="rlm-input" />
-				</div>
-				<div class="rlm-field">
-					<label class="rlm-checkbox-label">
-						<input type="checkbox" name="opt_out" value="1" <?php checked( (int) $lead['opt_out'], 1 ); ?> />
-						<span><?php esc_html_e( 'Opt-out from bulk campaigns', 'royal-lead-manager' ); ?></span>
-					</label>
-				</div>
-				<button type="submit" class="rlm-btn rlm-btn-primary rlm-btn-block">
-					<?php esc_html_e( 'Save Changes', 'royal-lead-manager' ); ?>
+				<h2><?php esc_html_e( 'Quick Status', 'royal-lead-manager' ); ?></h2>
+				<button type="button" class="rlm-btn rlm-btn-outline rlm-btn-sm" data-rlm-drawer-open="rlm-drawer-quick-update">
+					<span class="dashicons dashicons-edit"></span> <?php esc_html_e( 'Update', 'royal-lead-manager' ); ?>
 				</button>
-			</form>
+			</div>
+			<div class="rlm-summary-list">
+				<div class="rlm-summary-row">
+					<span><?php esc_html_e( 'Pipeline Status', 'royal-lead-manager' ); ?></span>
+					<strong id="rlm-summary-status"><?php echo esc_html( isset( $rlm_statuses[ $lead['status'] ] ) ? $rlm_statuses[ $lead['status'] ] : $lead['status'] ); ?></strong>
+				</div>
+				<div class="rlm-summary-row">
+					<span><?php esc_html_e( 'WhatsApp', 'royal-lead-manager' ); ?></span>
+					<strong id="rlm-summary-wa"><?php echo esc_html( $wa_label ); ?></strong>
+				</div>
+				<div class="rlm-summary-row">
+					<span><?php esc_html_e( 'Next Follow-up', 'royal-lead-manager' ); ?></span>
+					<strong id="rlm-summary-followup"><?php echo esc_html( $lead['next_followup'] ? $lead['next_followup'] : '—' ); ?></strong>
+				</div>
+				<div class="rlm-summary-row">
+					<span><?php esc_html_e( 'Campaign Opt-out', 'royal-lead-manager' ); ?></span>
+					<strong id="rlm-summary-optout"><?php echo ! empty( $lead['opt_out'] ) ? esc_html__( 'Yes', 'royal-lead-manager' ) : esc_html__( 'No', 'royal-lead-manager' ); ?></strong>
+				</div>
+			</div>
 		</section>
 
 		<?php if ( ! empty( $wa_templates ) ) : ?>
@@ -190,4 +217,104 @@ $assigned_user  = ! empty( $lead['assigned_to'] ) ? get_userdata( (int) $lead['a
 			</section>
 		<?php endif; ?>
 	</aside>
+</div>
+
+<!-- Right Slide-Over Drawer: Log Activity -->
+<div class="rlm-drawer-overlay" id="rlm-drawer-activity" role="dialog" aria-modal="true" aria-labelledby="rlm-drawer-activity-title" aria-hidden="true">
+	<div class="rlm-drawer rlm-drawer-sm">
+		<div class="rlm-drawer-header">
+			<div class="rlm-drawer-header-text">
+				<h2 class="rlm-drawer-title" id="rlm-drawer-activity-title"><?php esc_html_e( 'Log Activity', 'royal-lead-manager' ); ?></h2>
+				<p class="rlm-drawer-subtitle"><?php echo esc_html( $lead['name'] ); ?></p>
+			</div>
+			<button type="button" class="rlm-drawer-close" data-rlm-drawer-close aria-label="<?php esc_attr_e( 'Close modal', 'royal-lead-manager' ); ?>" title="<?php esc_attr_e( 'Close', 'royal-lead-manager' ); ?>">
+				<span class="dashicons dashicons-no-alt"></span>
+			</button>
+		</div>
+
+		<form id="rlm-add-activity-form" class="rlm-drawer-form" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
+			<div class="rlm-drawer-body">
+				<div class="rlm-stack-form">
+					<div class="rlm-field">
+						<label for="rlm-act-type"><?php esc_html_e( 'Activity Type', 'royal-lead-manager' ); ?></label>
+						<select id="rlm-act-type" name="type" class="rlm-select">
+							<?php foreach ( $activity_types as $slug => $label ) : ?>
+								<option value="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="rlm-field">
+						<label for="rlm-act-body"><?php esc_html_e( 'Details *', 'royal-lead-manager' ); ?></label>
+						<textarea id="rlm-act-body" name="body" rows="5" class="rlm-textarea" placeholder="<?php esc_attr_e( 'Write a note, call summary, or demo update...', 'royal-lead-manager' ); ?>" required></textarea>
+					</div>
+				</div>
+			</div>
+			<div class="rlm-drawer-footer">
+				<span class="rlm-muted"><?php esc_html_e( 'Saved to lead timeline immediately.', 'royal-lead-manager' ); ?></span>
+				<div class="rlm-drawer-footer-actions">
+					<button type="button" class="rlm-btn rlm-btn-ghost" data-rlm-drawer-close><?php esc_html_e( 'Close', 'royal-lead-manager' ); ?></button>
+					<button type="submit" class="rlm-btn rlm-btn-primary">
+						<span class="dashicons dashicons-saved"></span> <?php esc_html_e( 'Save Activity', 'royal-lead-manager' ); ?>
+					</button>
+				</div>
+			</div>
+		</form>
+	</div>
+</div>
+
+<!-- Right Slide-Over Drawer: Quick Update -->
+<div class="rlm-drawer-overlay" id="rlm-drawer-quick-update" role="dialog" aria-modal="true" aria-labelledby="rlm-drawer-quick-title" aria-hidden="true">
+	<div class="rlm-drawer rlm-drawer-sm">
+		<div class="rlm-drawer-header">
+			<div class="rlm-drawer-header-text">
+				<h2 class="rlm-drawer-title" id="rlm-drawer-quick-title"><?php esc_html_e( 'Quick Update', 'royal-lead-manager' ); ?></h2>
+				<p class="rlm-drawer-subtitle"><?php echo esc_html( $lead['name'] ); ?></p>
+			</div>
+			<button type="button" class="rlm-drawer-close" data-rlm-drawer-close aria-label="<?php esc_attr_e( 'Close modal', 'royal-lead-manager' ); ?>" title="<?php esc_attr_e( 'Close', 'royal-lead-manager' ); ?>">
+				<span class="dashicons dashicons-no-alt"></span>
+			</button>
+		</div>
+
+		<form id="rlm-quick-update-form" class="rlm-drawer-form" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
+			<div class="rlm-drawer-body">
+				<div class="rlm-stack-form">
+					<div class="rlm-field">
+						<label for="rlm-qu-status"><?php esc_html_e( 'Status', 'royal-lead-manager' ); ?></label>
+						<select id="rlm-qu-status" name="status" class="rlm-select">
+							<?php foreach ( $rlm_statuses as $slug => $label ) : ?>
+								<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $lead['status'], $slug ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="rlm-field">
+						<label for="rlm-qu-wa"><?php esc_html_e( 'WhatsApp Status', 'royal-lead-manager' ); ?></label>
+						<select id="rlm-qu-wa" name="whatsapp_status" class="rlm-select">
+							<option value="unknown" <?php selected( $lead['whatsapp_status'], 'unknown' ); ?>><?php esc_html_e( 'Unknown', 'royal-lead-manager' ); ?></option>
+							<option value="yes" <?php selected( $lead['whatsapp_status'], 'yes' ); ?>><?php esc_html_e( 'Yes', 'royal-lead-manager' ); ?></option>
+							<option value="no" <?php selected( $lead['whatsapp_status'], 'no' ); ?>><?php esc_html_e( 'No', 'royal-lead-manager' ); ?></option>
+						</select>
+					</div>
+					<div class="rlm-field">
+						<label for="rlm-qu-followup"><?php esc_html_e( 'Next Follow-up Date', 'royal-lead-manager' ); ?></label>
+						<input id="rlm-qu-followup" type="date" name="next_followup" value="<?php echo esc_attr( $lead['next_followup'] ? $lead['next_followup'] : '' ); ?>" class="rlm-input" />
+					</div>
+					<div class="rlm-field">
+						<label class="rlm-checkbox-label">
+							<input type="checkbox" name="opt_out" value="1" <?php checked( (int) $lead['opt_out'], 1 ); ?> />
+							<span><?php esc_html_e( 'Opt-out from bulk campaigns', 'royal-lead-manager' ); ?></span>
+						</label>
+					</div>
+				</div>
+			</div>
+			<div class="rlm-drawer-footer">
+				<span></span>
+				<div class="rlm-drawer-footer-actions">
+					<button type="button" class="rlm-btn rlm-btn-ghost" data-rlm-drawer-close><?php esc_html_e( 'Close', 'royal-lead-manager' ); ?></button>
+					<button type="submit" class="rlm-btn rlm-btn-primary">
+						<span class="dashicons dashicons-saved"></span> <?php esc_html_e( 'Save Changes', 'royal-lead-manager' ); ?>
+					</button>
+				</div>
+			</div>
+		</form>
+	</div>
 </div>

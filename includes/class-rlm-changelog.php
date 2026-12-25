@@ -22,6 +22,72 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.25.2',
+				'date'    => '2026-12-25',
+				'changes' => array(
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added lead tags, custom fields (up to 20), lead scoring (0-100 Hot/Warm/Cold), duplicate detection and safe merge, extended bulk actions, and drag-and-drop Kanban pipeline view.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added native Excel (.xlsx) export, JSON backup and merge-restore, campaign Retry Failed with delivery progress bar, daily follow-up email digest, and WordPress dashboard widget.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added auto lead capture integrations for Rafin Addons Pro Forms, Contact Form 7, WPForms, Elementor Pro Forms, WooCommerce orders, inbound REST webhook (/rlm/v1/webhook/form), and signed outbound webhooks with a Test button.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added WordPress Privacy Tools (GDPR) exporter/eraser, Audit Log tab, Source Conversion report, and dismissible onboarding guide.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
+				'version' => '26.12.25.1',
+				'date'    => '2026-12-25',
+				'changes' => array(
+					array(
+						'type' => 'Security',
+						'text' => __( 'Hardened REST API with per-IP failed authentication throttling, HTTPS enforcement on non-local sites (filterable via rlm_api_require_https), and POST /rlm/v1/batch (legacy GET retained with deprecation header).', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Security',
+						'text' => __( 'Updated email unsubscribe flow to show a POST confirmation page on GET (preventing scanner-triggered opt-outs) and added RFC 8058 List-Unsubscribe-Post one-click header support.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Security',
+						'text' => __( 'Restricted remote Royal Hub team avatar color values to safe CSS color and gradient syntax.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
+				'version' => '26.12.25',
+				'date'    => '2026-12-25',
+				'changes' => array(
+					array(
+						'type' => 'Security',
+						'text' => __( 'Hardened Google Sheets CSV import with strict host allowlist (docs.google.com and *.googleusercontent.com), wp_safe_remote_get(), and a 5 MB response size limit.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Security',
+						'text' => __( 'Restricted Settings, API key management, SMS balance checks, and test email sending to administrator accounts (manage_options).', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Security',
+						'text' => __( 'Required HTTPS and TLS certificate verification (sslverify = true) for BDWebs SMS gateway send and balance requests.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Security',
+						'text' => __( 'Prevented CSV import update mode from downgrading opt_out or protected statuses (opted_out, excluded).', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Security',
+						'text' => __( 'Added trusted HTTPS GitHub host validation for updater package URLs and enforced CSV upload limits (5 MB max, 10,000 rows max).', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.24.1',
 				'date'    => '2026-12-24',
 				'changes' => array(

@@ -1,6 +1,7 @@
 /**
  * Royal Lead Manager — Admin JavaScript
  * Uses local SweetAlert2, local DataTables, instant client-side tabs,
+ * right-slide-over drawer modals with strict close & scroll lock,
  * live template preview, Bangla SMS 70-char counter, and eSMS provider presets.
  */
 (function ($) {
@@ -41,6 +42,367 @@
 		});
 	}
 
+	// =========================================================================
+	// Right Slide-Over Drawer Modal Engine
+	// - Slides in from the right
+	// - Sticky header & sticky footer (body scrolls internally)
+	// - ONLY closes via explicit close button ([data-rlm-drawer-close]) inside modal
+	// - Backdrop click & Escape key NEVER close the modal
+	// - Locks all background scrolling and hides background scrollbars while open
+	// =========================================================================
+	var savedScrollY = 0;
+	var scrollLockActive = false;
+
+	function getOpenDrawers() {
+		return $('.rlm-drawer-overlay.is-open');
+	}
+
+	function getScrollableBody(target) {
+		if (!target || !target.closest) return null;
+		// Allow SweetAlert2 dialogs above the drawer to scroll normally if needed.
+		if (target.closest('.swal2-container')) return target.closest('.swal2-popup') || target;
+		return target.closest('.rlm-drawer-overlay.is-open .rlm-drawer-body');
+	}
+
+	function onLockedWheel(e) {
+		if (!scrollLockActive) return;
+		var body = getScrollableBody(e.target);
+		if (!body) {
+			e.preventDefault();
+			return;
+		}
+		// Prevent scroll chaining to background when at top/bottom of drawer body.
+		if (body.classList && body.classList.contains('rlm-drawer-body')) {
+			var canScroll = body.scrollHeight > body.clientHeight;
+			if (!canScroll) {
+				e.preventDefault();
+				return;
+			}
+			var delta = e.deltaY;
+			if ((delta < 0 && body.scrollTop <= 0) || (delta > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 1)) {
+				e.preventDefault();
+			}
+		}
+	}
+
+	function onLockedTouchMove(e) {
+		if (!scrollLockActive) return;
+		var body = getScrollableBody(e.target);
+		if (!body) {
+			e.preventDefault();
+			return;
+		}
+		if (body.classList && body.classList.contains('rlm-drawer-body') && body.scrollHeight <= body.clientHeight) {
+			e.preventDefault();
+		}
+	}
+
+	function onLockedKeyDown(e) {
+		if (!scrollLockActive) return;
+		// Block Escape from closing any drawer (only explicit close button may close).
+		if (e.key === 'Escape' || e.keyCode === 27) {
+			// Still allow SweetAlert2 popup to handle its own Escape if open.
+			if (!document.querySelector('.swal2-container.swal2-shown')) {
+				e.preventDefault();
+				e.stopPropagation();
+				var $open = getOpenDrawers().last();
+				if ($open.length) {
+					nudgeDrawer($open);
+				}
+			}
+			return;
+		}
+
+		var scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
+		if (scrollKeys.indexOf(e.key) === -1) return;
+
+		var el = document.activeElement;
+		if (el && /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName)) return;
+		if (el && el.isContentEditable) return;
+		if (getScrollableBody(el)) return;
+
+		e.preventDefault();
+	}
+
+	function lockBackgroundScroll() {
+		if (scrollLockActive) return;
+		savedScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+		scrollLockActive = true;
+		document.documentElement.classList.add('rlm-drawer-open');
+		document.body.classList.add('rlm-drawer-open');
+		window.addEventListener('wheel', onLockedWheel, { passive: false });
+		window.addEventListener('touchmove', onLockedTouchMove, { passive: false });
+		document.addEventListener('keydown', onLockedKeyDown, true);
+	}
+
+	function unlockBackgroundScroll() {
+		if (!scrollLockActive) return;
+		scrollLockActive = false;
+		document.documentElement.classList.remove('rlm-drawer-open');
+		document.body.classList.remove('rlm-drawer-open');
+		window.removeEventListener('wheel', onLockedWheel, { passive: false });
+		window.removeEventListener('touchmove', onLockedTouchMove, { passive: false });
+		document.removeEventListener('keydown', onLockedKeyDown, true);
+		window.scrollTo(0, savedScrollY);
+	}
+
+	function nudgeDrawer($overlay) {
+		var $panel = $overlay.find('.rlm-drawer');
+		$panel.removeClass('is-nudged');
+		// Force reflow to restart animation.
+		if ($panel[0]) {
+			void $panel[0].offsetWidth;
+		}
+		$panel.addClass('is-nudged');
+	}
+
+	function openDrawer(target) {
+		var $overlay = (typeof target === 'string') ? $('#' + target) : $(target);
+		if (!$overlay.length) return;
+		lockBackgroundScroll();
+		$overlay.attr('aria-hidden', 'false').addClass('is-open');
+		// Reset internal body scroll to top when opening.
+		var bodyEl = $overlay.find('.rlm-drawer-body')[0];
+		if (bodyEl) {
+			bodyEl.scrollTop = 0;
+		}
+		setTimeout(function () {
+			var $first = $overlay.find('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)').first();
+			if ($first.length) {
+				$first.trigger('focus');
+			}
+		}, 120);
+	}
+
+	function closeDrawer(target) {
+		var $overlay = (typeof target === 'string') ? $('#' + target) : $(target);
+		if (!$overlay.length) return;
+		$overlay.removeClass('is-open').attr('aria-hidden', 'true');
+		if (getOpenDrawers().length === 0) {
+			unlockBackgroundScroll();
+		}
+	}
+
+	// Open drawer trigger buttons
+	$(document).on('click', '[data-rlm-drawer-open]', function (e) {
+		e.preventDefault();
+		var id = $(this).data('rlm-drawer-open');
+		if (id) {
+			openDrawer(id);
+		}
+	});
+
+	// ONLY explicit close buttons inside the modal can close it
+	$(document).on('click', '[data-rlm-drawer-close]', function (e) {
+		e.preventDefault();
+		var $overlay = $(this).closest('.rlm-drawer-overlay');
+		if ($overlay.length) {
+			closeDrawer($overlay);
+		}
+	});
+
+	// Clicking backdrop NEVER closes — gives a subtle shake cue instead
+	$(document).on('mousedown', '.rlm-drawer-overlay', function (e) {
+		if (e.target === this) {
+			nudgeDrawer($(this));
+		}
+	});
+
+	// =========================================================================
+	// Lead Add / Edit Drawer Helpers
+	// =========================================================================
+	function resetLeadDrawer() {
+		var form = document.getElementById('rlm-lead-drawer-form');
+		if (form) {
+			form.reset();
+		}
+		$('#rlm-lead-id').val('0');
+		$('#rlm-type').val('other');
+		$('#rlm-status').val('new');
+		$('#rlm-wa-status').val('unknown');
+		$('#rlm-assigned').val('0');
+		$('#rlm-opt-out').prop('checked', false);
+		$('#rlm-lead-drawer-loading').hide();
+		$('#rlm-lead-drawer-fields').show();
+		$('#rlm-lead-submit-btn').prop('disabled', false);
+	}
+
+	function openAddLeadDrawer() {
+		resetLeadDrawer();
+		$('#rlm-drawer-lead-title').text('Add New Lead');
+		$('#rlm-drawer-lead-subtitle').text('Enter institution or contact details below.');
+		$('#rlm-lead-submit-label').text('Save Lead');
+		openDrawer('rlm-drawer-lead');
+	}
+
+	function populateLeadDrawer(lead) {
+		$('#rlm-lead-id').val(lead.id || 0);
+		$('#rlm-name').val(lead.name || '');
+		$('#rlm-phone').val(lead.phone || '');
+		$('#rlm-type').val(lead.type || 'other');
+		$('#rlm-email').val(lead.email || '');
+		$('#rlm-area').val(lead.area || '');
+		$('#rlm-product').val(lead.product || '');
+		$('#rlm-status').val(lead.status || 'new');
+		$('#rlm-wa-status').val(lead.whatsapp_status || 'unknown');
+		$('#rlm-source').val(lead.source || '');
+		$('#rlm-assigned').val(lead.assigned_to ? String(lead.assigned_to) : '0');
+		$('#rlm-website').val(lead.website || '');
+		$('#rlm-facebook').val(lead.facebook || '');
+		$('#rlm-last-contact').val(lead.last_contact || '');
+		$('#rlm-next-followup').val(lead.next_followup || '');
+		$('#rlm-address').val(lead.address || '');
+		$('#rlm-notes').val(lead.notes || '');
+		var rawTags = (lead.tags || '').replace(/^,+|,+$/g, '');
+		$('#rlm-tags').val(rawTags ? rawTags.split(',').join(', ') : '');
+		$('.rlm-cf-input').val('');
+		if (lead.custom_fields) {
+			var cfObj = {};
+			try { cfObj = typeof lead.custom_fields === 'string' ? JSON.parse(lead.custom_fields) : lead.custom_fields; } catch (e) { cfObj = {}; }
+			if (cfObj && typeof cfObj === 'object') {
+				Object.keys(cfObj).forEach(function (k) {
+					$('.rlm-cf-input[data-cf-key="' + k + '"]').val(cfObj[k]);
+				});
+			}
+		}
+		$('#rlm-opt-out').prop('checked', parseInt(lead.opt_out, 10) === 1);
+	}
+
+	function openEditLeadDrawer(leadId) {
+		resetLeadDrawer();
+		$('#rlm-drawer-lead-title').text('Edit Lead Details');
+		$('#rlm-drawer-lead-subtitle').text('Update lead information and save changes.');
+		$('#rlm-lead-submit-label').text('Update Lead');
+		$('#rlm-lead-drawer-fields').hide();
+		$('#rlm-lead-drawer-loading').show();
+		$('#rlm-lead-submit-btn').prop('disabled', true);
+		openDrawer('rlm-drawer-lead');
+
+		ajaxPost({ action: 'rlm_get_lead', lead_id: leadId }).done(function (resp) {
+			if (resp.success && resp.data && resp.data.lead) {
+				populateLeadDrawer(resp.data.lead);
+				$('#rlm-lead-drawer-loading').hide();
+				$('#rlm-lead-drawer-fields').show();
+				$('#rlm-lead-submit-btn').prop('disabled', false);
+			} else {
+				closeDrawer('rlm-drawer-lead');
+				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Could not load lead.');
+			}
+		}).fail(function () {
+			closeDrawer('rlm-drawer-lead');
+			modal('error', i18n.errorTitle, 'Could not load lead details.');
+		});
+	}
+
+	$(document).on('click', '.rlm-js-open-lead-add', function (e) {
+		e.preventDefault();
+		openAddLeadDrawer();
+	});
+
+	$(document).on('click', '.rlm-js-open-lead-edit', function (e) {
+		e.preventDefault();
+		var leadId = parseInt($(this).data('lead-id'), 10) || 0;
+		if (leadId > 0) {
+			openEditLeadDrawer(leadId);
+		}
+	});
+
+	// =========================================================================
+	// Template Add / Edit Drawer Helpers
+	// =========================================================================
+	function calcSmsCounter(text, $target) {
+		if (!$target.length) return;
+		var len = Array.from(text || '').length;
+		var isUnicode = /[^\x09\x0A\x0D\x20-\x7E]/.test(text || '');
+		var single = isUnicode ? 70 : 160;
+		var multi = isUnicode ? 67 : 153;
+		var parts = len === 0 ? 0 : (len <= single ? 1 : Math.ceil(len / multi));
+		var mode = isUnicode ? (i18n.unicodeLabel || 'Unicode / Bangla (70 chars/part)') : (i18n.gsmLabel || 'Standard GSM-7 (160 chars/part)');
+		$target.text(len + ' ' + (i18n.charsLabel || 'chars') + ' · ' + parts + ' ' + (i18n.partsLabel || 'SMS part(s)') + ' — ' + mode);
+	}
+
+	function renderClientPreview() {
+		var body = $('#rlm-tpl-body').val() || '';
+		var subj = $('#rlm-tpl-subject').val() || '';
+		var ch = $('#rlm-tpl-channel').val() || 'whatsapp';
+		var sample = data.sampleLead || { name: 'Greenview High School', type: 'School', area: 'Mirpur, Dhaka', product: 'School Management' };
+
+		function applyVars(str) {
+			return str
+				.replace(/\{name\}/g, sample.name)
+				.replace(/\{type\}/g, sample.type)
+				.replace(/\{area\}/g, sample.area)
+				.replace(/\{product\}/g, sample.product)
+				.replace(/\{sender_name\}/g, data.senderName || 'Team')
+				.replace(/\{company\}/g, data.company || 'Royal Technologies');
+		}
+
+		$('#rlm-tpl-subject-wrap').toggle(ch === 'email');
+		$('#rlm-tpl-preview-subject').toggle(ch === 'email' && subj !== '').text('Subject: ' + applyVars(subj));
+		$('#rlm-tpl-preview-body').text(applyVars(body));
+
+		if (ch === 'sms') {
+			$('#rlm-sms-counter').show();
+			calcSmsCounter(applyVars(body), $('#rlm-sms-counter'));
+		} else {
+			$('#rlm-sms-counter').hide();
+		}
+	}
+
+	function openTemplateDrawer(tpl) {
+		var form = document.getElementById('rlm-template-drawer-form');
+		if (form) {
+			form.reset();
+		}
+		if (tpl && tpl.id) {
+			$('#rlm-drawer-template-title').text('Edit Template');
+			$('#rlm-tpl-submit-label').text('Update Template');
+			$('#rlm-tpl-id').val(tpl.id);
+			$('#rlm-tpl-name').val(tpl.name || '');
+			$('#rlm-tpl-channel').val(tpl.channel || 'whatsapp');
+			$('#rlm-tpl-subject').val(tpl.subject || '');
+			$('#rlm-tpl-body').val(tpl.body || '');
+		} else {
+			$('#rlm-drawer-template-title').text('Create Template');
+			$('#rlm-tpl-submit-label').text('Save Template');
+			$('#rlm-tpl-id').val('0');
+			$('#rlm-tpl-name').val('');
+			$('#rlm-tpl-channel').val('whatsapp');
+			$('#rlm-tpl-subject').val('');
+			$('#rlm-tpl-body').val('');
+		}
+		renderClientPreview();
+		openDrawer('rlm-drawer-template');
+	}
+
+	$(document).on('click', '.rlm-js-open-template-add', function (e) {
+		e.preventDefault();
+		openTemplateDrawer(null);
+	});
+
+	$(document).on('click', '.rlm-js-open-template-edit', function (e) {
+		e.preventDefault();
+		var tpl = $(this).data('template');
+		if (typeof tpl === 'string') {
+			try { tpl = JSON.parse(tpl); } catch (err) { tpl = null; }
+		}
+		openTemplateDrawer(tpl);
+	});
+
+	$(document).on('input change', '#rlm-tpl-body, #rlm-tpl-subject, #rlm-tpl-channel', renderClientPreview);
+
+	$(document).on('click', '.rlm-js-insert-tag', function () {
+		var tag = $(this).data('tag');
+		var el = document.getElementById('rlm-tpl-body');
+		if (!el) return;
+		var start = el.selectionStart || 0;
+		var end = el.selectionEnd || 0;
+		el.value = el.value.substring(0, start) + tag + el.value.substring(end);
+		el.focus();
+		el.selectionStart = el.selectionEnd = start + tag.length;
+		renderClientPreview();
+	});
+
 	// 1. Show server flash message with SweetAlert2 on load
 	if (data.flash && data.flash.message) {
 		modal(data.flash.type || 'success', data.flash.title || '', data.flash.message);
@@ -67,7 +429,6 @@
 			if (pushHash && window.history && window.history.replaceState) {
 				window.history.replaceState(null, '', '#' + tabId);
 			}
-			// Adjust DataTables column widths when revealing a hidden tab
 			if ($.fn.DataTable) {
 				$panels.filter('[data-panel="' + tabId + '"]').find('table.rlm-datatable').each(function () {
 					if ($.fn.DataTable.isDataTable(this)) {
@@ -110,24 +471,27 @@
 	}
 
 	// 4. Leads Bulk Actions UI
-	$('#rlm-check-all').on('change', function () {
+	$(document).on('change', '#rlm-check-all', function () {
 		$('.rlm-row-check').prop('checked', $(this).is(':checked'));
 	});
 
-	$('#rlm-bulk-type').on('change', function () {
+	$(document).on('change', '#rlm-bulk-type', function () {
 		var val = $(this).val();
 		$('#rlm-bulk-status').toggle(val === 'change_status');
 		$('#rlm-bulk-assign').toggle(val === 'assign');
+		$('#rlm-bulk-tags').toggle(val === 'add_tag' || val === 'remove_tag');
+		$('#rlm-bulk-product').toggle(val === 'set_product');
+		$('#rlm-bulk-followup').toggle(val === 'set_followup');
 	});
 
-	$('#rlm-bulk-leads-form').on('submit', function (e) {
+	$(document).on('submit', '#rlm-bulk-leads-form', function (e) {
 		var type = $('#rlm-bulk-type').val();
 		if (!type) {
 			e.preventDefault();
 			toast('warning', i18n.selectLeadFirst || 'Select an action first.');
 			return;
 		}
-		if (type === 'export_csv') return;
+		if (type === 'export_csv' || type === 'export_xlsx') return;
 
 		var checked = $('.rlm-row-check:checked').length;
 		if (checked === 0) {
@@ -205,7 +569,7 @@
 	});
 
 	// 7. Daily Batch: Generate & Quick Actions
-	$('#rlm-generate-batch-btn').on('click', function () {
+	$(document).on('click', '#rlm-generate-batch-btn', function () {
 		var $btn = $(this);
 		var count = parseInt($('#rlm-batch-count').val(), 10) || 20;
 		var product = $('#rlm-batch-product').val() || '';
@@ -303,8 +667,8 @@
 		}, 900);
 	});
 
-	// 8. Lead Detail: Template switcher, Quick Update, Activity Logger
-	$('#rlm-detail-wa-tpl').on('change', function () {
+	// 8. Lead Detail: Template switcher, Quick Update (drawer), Activity Logger (drawer)
+	$(document).on('change', '#rlm-detail-wa-tpl', function () {
 		var txt = $(this).val() || '';
 		var phone = $(this).data('phone');
 		$('#rlm-detail-wa-text').val(txt);
@@ -312,14 +676,14 @@
 			$('#rlm-detail-wa-link').attr('href', 'https://wa.me/' + phone + '?text=' + encodeURIComponent(txt));
 		}
 	});
-	$('#rlm-detail-wa-text').on('input', function () {
+	$(document).on('input', '#rlm-detail-wa-text', function () {
 		var phone = $('#rlm-detail-wa-tpl').data('phone');
 		if (phone) {
 			$('#rlm-detail-wa-link').attr('href', 'https://wa.me/' + phone + '?text=' + encodeURIComponent($(this).val()));
 		}
 	});
 
-	$('#rlm-quick-update-form').on('submit', function (e) {
+	$(document).on('submit', '#rlm-quick-update-form', function (e) {
 		e.preventDefault();
 		var $form = $(this);
 		var payload = {
@@ -332,16 +696,27 @@
 		};
 		ajaxPost(payload).done(function (resp) {
 			if (resp.success) {
+				var statusText = $form.find('[name="status"] option:selected').text();
+				var waText = $form.find('[name="whatsapp_status"] option:selected').text();
+				var followupVal = payload.next_followup || '—';
+
+				$('#rlm-detail-followup-val').text(followupVal);
+				$('#rlm-detail-status-badge').text(statusText);
+				$('#rlm-summary-status').text(statusText);
+				$('#rlm-summary-wa').text(waText);
+				$('#rlm-summary-followup').text(followupVal);
+				$('#rlm-summary-optout').text(payload.opt_out ? 'Yes' : 'No');
+				$('#rlm-detail-optout-badge').toggle(payload.opt_out === 1);
+
+				closeDrawer('rlm-drawer-quick-update');
 				toast('success', i18n.saved);
-				$('#rlm-detail-followup-val').text(payload.next_followup || '—');
-				$('#rlm-detail-status-badge').text($form.find('[name="status"] option:selected').text());
 			} else {
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
 			}
 		});
 	});
 
-	$('#rlm-add-activity-form').on('submit', function (e) {
+	$(document).on('submit', '#rlm-add-activity-form', function (e) {
 		e.preventDefault();
 		var $form = $(this);
 		var payload = {
@@ -367,6 +742,7 @@
 					);
 				$('#rlm-timeline').prepend($item);
 				$form.find('[name="body"]').val('');
+				closeDrawer('rlm-drawer-activity');
 				toast('success', i18n.saved);
 			} else {
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
@@ -410,71 +786,14 @@
 		});
 	});
 
-	// 10. Templates: Live Preview, Placeholder insert, Bangla SMS 70-char part counter
-	function calcSmsCounter(text, $target) {
-		if (!$target.length) return;
-		var len = Array.from(text || '').length;
-		var isUnicode = /[^\x09\x0A\x0D\x20-\x7E]/.test(text || '');
-		var single = isUnicode ? 70 : 160;
-		var multi = isUnicode ? 67 : 153;
-		var parts = len === 0 ? 0 : (len <= single ? 1 : Math.ceil(len / multi));
-		var mode = isUnicode ? (i18n.unicodeLabel || 'Unicode / Bangla (70 chars/part)') : (i18n.gsmLabel || 'Standard GSM-7 (160 chars/part)');
-		$target.text(len + ' ' + (i18n.charsLabel || 'chars') + ' · ' + parts + ' ' + (i18n.partsLabel || 'SMS part(s)') + ' — ' + mode);
-	}
-
-	function renderClientPreview() {
-		var body = $('#rlm-tpl-body').val() || '';
-		var subj = $('#rlm-tpl-subject').val() || '';
-		var ch = $('#rlm-tpl-channel').val() || 'whatsapp';
-		var sample = data.sampleLead || { name: 'Greenview High School', type: 'School', area: 'Mirpur, Dhaka', product: 'School Management' };
-
-		function applyVars(str) {
-			return str
-				.replace(/\{name\}/g, sample.name)
-				.replace(/\{type\}/g, sample.type)
-				.replace(/\{area\}/g, sample.area)
-				.replace(/\{product\}/g, sample.product)
-				.replace(/\{sender_name\}/g, data.senderName || 'Team')
-				.replace(/\{company\}/g, data.company || 'Royal Technologies');
-		}
-
-		$('#rlm-tpl-subject-wrap').toggle(ch === 'email');
-		$('#rlm-tpl-preview-subject').toggle(ch === 'email' && subj !== '').text('Subject: ' + applyVars(subj));
-		$('#rlm-tpl-preview-body').text(applyVars(body));
-
-		if (ch === 'sms') {
-			$('#rlm-sms-counter').show();
-			calcSmsCounter(applyVars(body), $('#rlm-sms-counter'));
-		} else {
-			$('#rlm-sms-counter').hide();
-		}
-	}
-
-	if ($('#rlm-tpl-body').length) {
-		$('#rlm-tpl-body, #rlm-tpl-subject, #rlm-tpl-channel').on('input change', renderClientPreview);
-		renderClientPreview();
-	}
-
-	$(document).on('click', '.rlm-js-insert-tag', function () {
-		var tag = $(this).data('tag');
-		var el = document.getElementById('rlm-tpl-body');
-		if (!el) return;
-		var start = el.selectionStart || 0;
-		var end = el.selectionEnd || 0;
-		el.value = el.value.substring(0, start) + tag + el.value.substring(end);
-		el.focus();
-		el.selectionStart = el.selectionEnd = start + tag.length;
-		renderClientPreview();
-	});
-
-	// Campaign SMS template live counter
+	// 10. Campaign SMS template live counter
 	function updateCampSmsCounter() {
 		var $opt = $('#rlm-sms-tpl option:selected');
 		if ($opt.length) {
 			calcSmsCounter($opt.data('body') || '', $('#rlm-camp-sms-counter'));
 		}
 	}
-	$('#rlm-sms-tpl').on('change', updateCampSmsCounter);
+	$(document).on('change', '#rlm-sms-tpl', updateCampSmsCounter);
 	updateCampSmsCounter();
 
 	// 11. Campaigns: Segment count, test email, SMS balance, process queue, status toggle
@@ -576,12 +895,12 @@
 		$('.rlm-sms-generic-field').toggle(p === 'generic' || p === 'bdwebs');
 	}
 	if ($('#rlm-sms-provider').length) {
-		$('#rlm-sms-provider').on('change', syncSmsProviderFields);
+		$(document).on('change', '#rlm-sms-provider', syncSmsProviderFields);
 		syncSmsProviderFields();
 	}
 
 	// 13. REST API Key Regenerate / Revoke
-	$('#rlm-regen-key-btn').on('click', function () {
+	$(document).on('click', '#rlm-regen-key-btn', function () {
 		Swal.fire({
 			icon: 'warning',
 			title: i18n.confirmRegenKey,
@@ -604,7 +923,7 @@
 		});
 	});
 
-	$('#rlm-revoke-key-btn').on('click', function () {
+	$(document).on('click', '#rlm-revoke-key-btn', function () {
 		Swal.fire({
 			icon: 'warning',
 			title: i18n.confirmRevokeKey,
@@ -619,6 +938,187 @@
 					toast('success', 'API key revoked');
 				}
 			});
+		});
+	});
+
+	// 14. Auto-open drawers when navigating via direct URLs (?action=add, ?edit=ID, ?step=map, #tab-email/#tab-sms)
+	var $autoLead = $('.rlm-js-auto-lead-drawer').first();
+	if ($autoLead.length) {
+		var leadMode = $autoLead.data('mode');
+		var autoLeadId = parseInt($autoLead.data('lead-id'), 10) || 0;
+		if (leadMode === 'add') {
+			openAddLeadDrawer();
+		} else if (leadMode === 'edit' && autoLeadId > 0) {
+			openEditLeadDrawer(autoLeadId);
+		}
+	}
+
+	var $autoTpl = $('.rlm-js-auto-template-drawer').first();
+	if ($autoTpl.length) {
+		var tplData = $autoTpl.data('template');
+		if (typeof tplData === 'string') {
+			try { tplData = JSON.parse(tplData); } catch (err) { tplData = null; }
+		}
+		if (tplData && tplData.id) {
+			openTemplateDrawer(tplData);
+		}
+	}
+
+	var $autoDrawer = $('.rlm-js-auto-drawer').first();
+	if ($autoDrawer.length && $autoDrawer.data('drawer-id')) {
+		openDrawer($autoDrawer.data('drawer-id'));
+	}
+
+	var pageHash = (window.location.hash || '').replace('#', '');
+	if (pageHash === 'tab-email' && $('#rlm-drawer-email-campaign').length) {
+		openDrawer('rlm-drawer-email-campaign');
+	} else if (pageHash === 'tab-sms' && $('#rlm-drawer-sms-campaign').length) {
+		openDrawer('rlm-drawer-sms-campaign');
+	}
+	// 15. Merge duplicate leads
+	$(document).on('click', '.rlm-js-merge-dup', function () {
+		var $btn = $(this);
+		var primaryId = parseInt($btn.data('primary'), 10) || 0;
+		var secondaryId = parseInt($btn.data('secondary'), 10) || 0;
+		if (!primaryId || !secondaryId) return;
+		Swal.fire({
+			icon: 'question',
+			title: 'Merge duplicate lead?',
+			text: 'Lead #' + secondaryId + ' will be merged into #' + primaryId + ' (notes, tags, and timeline preserved) and then removed.',
+			showCancelButton: true,
+			confirmButtonColor: '#2563eb',
+			confirmButtonText: 'Yes, merge'
+		}).then(function (r) {
+			if (!r.isConfirmed) return;
+			$btn.prop('disabled', true);
+			ajaxPost({ action: 'rlm_merge_duplicates', primary_id: primaryId, secondary_id: secondaryId }).done(function (resp) {
+				if (resp.success) {
+					toast('success', 'Leads merged successfully');
+					setTimeout(function () { window.location.reload(); }, 600);
+				} else {
+					modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Merge failed.');
+					$btn.prop('disabled', false);
+				}
+			});
+		});
+	});
+
+	// 16. Retry failed campaign queue items
+	$(document).on('click', '.rlm-js-retry-campaign', function () {
+		var $btn = $(this);
+		var campaignId = parseInt($btn.data('campaign-id'), 10) || 0;
+		if (!campaignId) return;
+		$btn.prop('disabled', true);
+		ajaxPost({ action: 'rlm_retry_campaign', campaign_id: campaignId }).done(function (resp) {
+			if (resp.success) {
+				toast('success', resp.data.message || 'Re-queued for retry');
+				setTimeout(function () { window.location.reload(); }, 600);
+			} else {
+				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
+				$btn.prop('disabled', false);
+			}
+		});
+	});
+
+	// 17. Send follow-up reminder digest now
+	$(document).on('click', '.rlm-js-send-digest', function () {
+		var $btn = $(this);
+		$btn.prop('disabled', true);
+		ajaxPost({ action: 'rlm_send_digest_now' }).done(function (resp) {
+			if (resp.success) {
+				modal('success', 'Digest Sent', resp.data.message || 'Done.');
+			} else {
+				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
+			}
+		}).always(function () {
+			$btn.prop('disabled', false);
+		});
+	});
+
+	// 18. Manual WooCommerce order sync
+	$(document).on('click', '.rlm-js-sync-wc', function () {
+		var $btn = $(this);
+		$btn.prop('disabled', true);
+		ajaxPost({ action: 'rlm_sync_wc' }).done(function (resp) {
+			if (resp.success) {
+				modal('success', 'WooCommerce Sync', resp.data.message || 'Done.');
+			} else {
+				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
+			}
+		}).always(function () {
+			$btn.prop('disabled', false);
+		});
+	});
+
+	// 19. Dismiss onboarding banner
+	$(document).on('click', '.rlm-js-dismiss-onboarding', function () {
+		$('#rlm-onboarding-card').slideUp(200);
+		ajaxPost({ action: 'rlm_dismiss_onboarding' });
+	});
+
+	// 20. Send test outbound webhook
+	$(document).on('click', '.rlm-js-test-webhook', function () {
+		var $btn = $(this);
+		$btn.prop('disabled', true);
+		ajaxPost({ action: 'rlm_test_webhook' }).done(function (resp) {
+			if (resp.success) {
+				modal('success', 'Webhook OK', resp.data.message || 'Delivered.');
+			} else {
+				modal('error', 'Webhook Failed', (resp.data && resp.data.message) || 'Failed.');
+			}
+		}).fail(function (xhr) {
+			var msg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'Request failed.';
+			modal('error', 'Webhook Failed', msg);
+		}).always(function () {
+			$btn.prop('disabled', false);
+		});
+	});
+
+	// 21. Kanban Drag-and-Drop status updates
+	var draggedCard = null;
+	$(document).on('dragstart', '.rlm-kanban-card', function (e) {
+		draggedCard = this;
+		$(this).css('opacity', '0.5');
+		if (e.originalEvent && e.originalEvent.dataTransfer) {
+			e.originalEvent.dataTransfer.effectAllowed = 'move';
+			e.originalEvent.dataTransfer.setData('text/plain', $(this).data('lead-id'));
+		}
+	});
+	$(document).on('dragend', '.rlm-kanban-card', function () {
+		$(this).css('opacity', '1');
+		$('.rlm-kanban-col').css('border-color', '#e2e8f0');
+		draggedCard = null;
+	});
+	$(document).on('dragover', '.rlm-kanban-col', function (e) {
+		e.preventDefault();
+		$(this).css('border-color', '#2563eb');
+	});
+	$(document).on('dragleave', '.rlm-kanban-col', function () {
+		$(this).css('border-color', '#e2e8f0');
+	});
+	$(document).on('drop', '.rlm-kanban-col', function (e) {
+		e.preventDefault();
+		var $col = $(this);
+		$col.css('border-color', '#e2e8f0');
+		if (!draggedCard) return;
+		var $card = $(draggedCard);
+		var $oldCol = $card.closest('.rlm-kanban-col');
+		var newStatus = $col.data('status');
+		var oldStatus = $oldCol.data('status');
+		var leadId = parseInt($card.data('lead-id'), 10) || 0;
+		if (!leadId || !newStatus || newStatus === oldStatus) return;
+
+		$col.find('.rlm-kanban-empty').remove();
+		$col.find('.rlm-kanban-list').prepend($card);
+		$oldCol.find('.rlm-kanban-count').text($oldCol.find('.rlm-kanban-card').length);
+		$col.find('.rlm-kanban-count').text($col.find('.rlm-kanban-card').length);
+
+		ajaxPost({ action: 'rlm_lead_quick_update', lead_id: leadId, status: newStatus }).done(function (resp) {
+			if (resp.success) {
+				toast('success', 'Status updated');
+			} else {
+				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Update failed.');
+			}
 		});
 	});
 })(jQuery);

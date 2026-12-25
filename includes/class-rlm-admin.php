@@ -26,6 +26,7 @@ class RLM_Admin {
 		add_action( 'wp_ajax_rlm_lead_quick_update', array( __CLASS__, 'ajax_lead_quick_update' ) );
 		add_action( 'wp_ajax_rlm_lead_add_activity', array( __CLASS__, 'ajax_lead_add_activity' ) );
 		add_action( 'wp_ajax_rlm_lead_delete', array( __CLASS__, 'ajax_lead_delete' ) );
+		add_action( 'wp_ajax_rlm_get_lead', array( __CLASS__, 'ajax_get_lead' ) );
 		add_action( 'wp_ajax_rlm_template_preview', array( __CLASS__, 'ajax_template_preview' ) );
 		add_action( 'wp_ajax_rlm_test_email', array( __CLASS__, 'ajax_test_email' ) );
 		add_action( 'wp_ajax_rlm_sms_balance', array( __CLASS__, 'ajax_sms_balance' ) );
@@ -35,6 +36,13 @@ class RLM_Admin {
 		add_action( 'wp_ajax_rlm_followup_done', array( __CLASS__, 'ajax_followup_done' ) );
 		add_action( 'wp_ajax_rlm_regenerate_api_key', array( __CLASS__, 'ajax_regenerate_api_key' ) );
 		add_action( 'wp_ajax_rlm_revoke_api_key', array( __CLASS__, 'ajax_revoke_api_key' ) );
+		add_action( 'wp_ajax_rlm_load_view', array( __CLASS__, 'ajax_load_view' ) );
+		add_action( 'wp_ajax_rlm_merge_duplicates', array( __CLASS__, 'ajax_merge_duplicates' ) );
+		add_action( 'wp_ajax_rlm_retry_campaign', array( __CLASS__, 'ajax_retry_campaign' ) );
+		add_action( 'wp_ajax_rlm_send_digest_now', array( __CLASS__, 'ajax_send_digest_now' ) );
+		add_action( 'wp_ajax_rlm_sync_wc', array( __CLASS__, 'ajax_sync_wc' ) );
+		add_action( 'wp_ajax_rlm_dismiss_onboarding', array( __CLASS__, 'ajax_dismiss_onboarding' ) );
+		add_action( 'wp_ajax_rlm_test_webhook', array( __CLASS__, 'ajax_test_webhook' ) );
 
 		add_filter( 'plugin_action_links_' . RLM_PLUGIN_BASENAME, array( __CLASS__, 'add_plugin_action_links' ) );
 	}
@@ -48,8 +56,10 @@ class RLM_Admin {
 	public static function add_plugin_action_links( $links ) {
 		$custom = array(
 			'<a href="' . esc_url( RLM_Helpers::admin_url( 'dashboard' ) ) . '">' . esc_html__( 'Dashboard', 'royal-lead-manager' ) . '</a>',
-			'<a href="' . esc_url( RLM_Helpers::admin_url( 'settings' ) ) . '">' . esc_html__( 'Settings', 'royal-lead-manager' ) . '</a>',
 		);
+		if ( current_user_can( 'manage_options' ) ) {
+			$custom[] = '<a href="' . esc_url( RLM_Helpers::admin_url( 'settings' ) ) . '">' . esc_html__( 'Settings', 'royal-lead-manager' ) . '</a>';
+		}
 		return array_merge( $custom, $links );
 	}
 
@@ -76,7 +86,7 @@ class RLM_Admin {
 		add_submenu_page( 'royal-lead-manager', __( 'Templates', 'royal-lead-manager' ), __( 'Templates', 'royal-lead-manager' ), $cap, 'rlm-templates', array( __CLASS__, 'render_templates_page' ) );
 		add_submenu_page( 'royal-lead-manager', __( 'Import / Export', 'royal-lead-manager' ), __( 'Import / Export', 'royal-lead-manager' ), $cap, 'rlm-import', array( __CLASS__, 'render_import_page' ) );
 		add_submenu_page( 'royal-lead-manager', __( 'Campaigns', 'royal-lead-manager' ), __( 'Campaigns', 'royal-lead-manager' ), $cap, 'rlm-campaigns', array( __CLASS__, 'render_campaigns_page' ) );
-		add_submenu_page( 'royal-lead-manager', __( 'Settings', 'royal-lead-manager' ), __( 'Settings', 'royal-lead-manager' ), $cap, 'rlm-settings', array( __CLASS__, 'render_settings_page' ) );
+		add_submenu_page( 'royal-lead-manager', __( 'Settings', 'royal-lead-manager' ), __( 'Settings', 'royal-lead-manager' ), 'manage_options', 'rlm-settings', array( __CLASS__, 'render_settings_page' ) );
 		add_submenu_page( 'royal-lead-manager', __( 'About & What\'s New', 'royal-lead-manager' ), __( 'About & Updates', 'royal-lead-manager' ), $cap, 'rlm-about', array( __CLASS__, 'render_about_page' ) );
 	}
 
@@ -267,6 +277,8 @@ class RLM_Admin {
 					'last_contact'    => isset( $_POST['last_contact'] ) ? wp_unslash( $_POST['last_contact'] ) : '',
 					'next_followup'   => isset( $_POST['next_followup'] ) ? wp_unslash( $_POST['next_followup'] ) : '',
 					'notes'           => isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
+					'tags'            => isset( $_POST['tags'] ) ? wp_unslash( $_POST['tags'] ) : '',
+					'custom_fields'   => isset( $_POST['custom_fields'] ) && is_array( $_POST['custom_fields'] ) ? wp_unslash( $_POST['custom_fields'] ) : array(),
 				);
 
 				if ( $lead_id > 0 ) {
@@ -296,7 +308,7 @@ class RLM_Admin {
 				$bulk_type = isset( $_POST['bulk_type'] ) ? sanitize_key( wp_unslash( $_POST['bulk_type'] ) ) : '';
 				$ids       = isset( $_POST['lead_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['lead_ids'] ) ) : array();
 
-				if ( 'export_csv' === $bulk_type ) {
+				if ( 'export_csv' === $bulk_type || 'export_xlsx' === $bulk_type ) {
 					$filters = array(
 						'search'          => isset( $_POST['f_search'] ) ? sanitize_text_field( wp_unslash( $_POST['f_search'] ) ) : '',
 						'type'            => isset( $_POST['f_type'] ) ? sanitize_key( wp_unslash( $_POST['f_type'] ) ) : '',
@@ -304,8 +316,10 @@ class RLM_Admin {
 						'status'          => isset( $_POST['f_status'] ) ? sanitize_key( wp_unslash( $_POST['f_status'] ) ) : '',
 						'whatsapp_status' => isset( $_POST['f_whatsapp_status'] ) ? sanitize_key( wp_unslash( $_POST['f_whatsapp_status'] ) ) : '',
 						'area'            => isset( $_POST['f_area'] ) ? sanitize_text_field( wp_unslash( $_POST['f_area'] ) ) : '',
+						'tag'             => isset( $_POST['f_tag'] ) ? sanitize_text_field( wp_unslash( $_POST['f_tag'] ) ) : '',
+						'min_score'       => isset( $_POST['f_min_score'] ) ? sanitize_text_field( wp_unslash( $_POST['f_min_score'] ) ) : '',
 					);
-					RLM_Leads::export_csv( $filters );
+					RLM_Leads::export( $filters, 'export_xlsx' === $bulk_type ? 'xlsx' : 'csv' );
 					exit;
 				}
 
@@ -313,8 +327,11 @@ class RLM_Admin {
 					self::set_flash( 'warning', __( 'Please select at least one lead.', 'royal-lead-manager' ) );
 				} else {
 					$params = array(
-						'status'      => isset( $_POST['bulk_status'] ) ? sanitize_key( wp_unslash( $_POST['bulk_status'] ) ) : '',
-						'assigned_to' => isset( $_POST['bulk_assigned_to'] ) ? absint( $_POST['bulk_assigned_to'] ) : 0,
+						'status'        => isset( $_POST['bulk_status'] ) ? sanitize_key( wp_unslash( $_POST['bulk_status'] ) ) : '',
+						'assigned_to'   => isset( $_POST['bulk_assigned_to'] ) ? absint( $_POST['bulk_assigned_to'] ) : 0,
+						'tags'          => isset( $_POST['bulk_tags'] ) ? sanitize_text_field( wp_unslash( $_POST['bulk_tags'] ) ) : '',
+						'product'       => isset( $_POST['bulk_product'] ) ? sanitize_text_field( wp_unslash( $_POST['bulk_product'] ) ) : '',
+						'next_followup' => isset( $_POST['bulk_followup'] ) ? sanitize_text_field( wp_unslash( $_POST['bulk_followup'] ) ) : '',
 					);
 					$count  = RLM_Leads::bulk_action( $bulk_type, $ids, $params );
 					self::set_flash(
@@ -357,8 +374,12 @@ class RLM_Admin {
 
 			case 'save_settings':
 				check_admin_referer( 'rlm_save_settings' );
+				if ( ! current_user_can( 'manage_options' ) ) {
+					wp_die( esc_html__( 'You do not have permission to change settings.', 'royal-lead-manager' ), 403 );
+				}
 				$tab = isset( $_POST['active_tab'] ) ? sanitize_key( wp_unslash( $_POST['active_tab'] ) ) : 'general';
 				RLM_Settings::update( $_POST );
+				RLM_Helpers::audit( 'settings_saved', 'Tab: ' . $tab );
 				self::set_flash( 'success', __( 'Settings saved successfully.', 'royal-lead-manager' ), __( 'Settings Updated', 'royal-lead-manager' ) );
 				wp_safe_redirect( RLM_Helpers::admin_url( 'settings' ) . '#' . $tab );
 				exit;
@@ -395,6 +416,12 @@ class RLM_Admin {
 						wp_safe_redirect( RLM_Helpers::admin_url( 'import' ) );
 						exit;
 					}
+					$max_bytes = 5 * 1024 * 1024;
+					if ( isset( $_FILES['csv_file']['size'] ) && (int) $_FILES['csv_file']['size'] > $max_bytes ) {
+						self::set_flash( 'error', __( 'CSV file is too large. Maximum allowed size is 5 MB.', 'royal-lead-manager' ) );
+						wp_safe_redirect( RLM_Helpers::admin_url( 'import' ) );
+						exit;
+					}
 					$ext = strtolower( pathinfo( sanitize_file_name( $_FILES['csv_file']['name'] ), PATHINFO_EXTENSION ) );
 					if ( 'csv' !== $ext && 'txt' !== $ext ) {
 						self::set_flash( 'error', __( 'Only .csv files are supported.', 'royal-lead-manager' ) );
@@ -403,6 +430,11 @@ class RLM_Admin {
 					}
 					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 					$csv_text = file_get_contents( $_FILES['csv_file']['tmp_name'] );
+					if ( false === $csv_text || strlen( $csv_text ) > $max_bytes ) {
+						self::set_flash( 'error', __( 'Could not read CSV file or file exceeds 5 MB limit.', 'royal-lead-manager' ) );
+						wp_safe_redirect( RLM_Helpers::admin_url( 'import' ) );
+						exit;
+					}
 				}
 
 				$parsed = RLM_Leads::parse_csv_content( $csv_text );
@@ -410,6 +442,9 @@ class RLM_Admin {
 					self::set_flash( 'error', __( 'CSV appears to be empty or missing data rows.', 'royal-lead-manager' ) );
 					wp_safe_redirect( RLM_Helpers::admin_url( 'import' ) );
 					exit;
+				}
+				if ( ! empty( $parsed['truncated'] ) ) {
+					self::set_flash( 'warning', __( 'Only the first 10,000 rows were loaded for import. Split larger files into smaller batches.', 'royal-lead-manager' ), __( 'Row Limit Reached', 'royal-lead-manager' ) );
 				}
 
 				set_transient( 'rlm_import_buffer_' . get_current_user_id(), $parsed, 1800 );
@@ -452,20 +487,72 @@ class RLM_Admin {
 				);
 				wp_safe_redirect( RLM_Helpers::admin_url( 'import', array( 'step' => 'report' ) ) );
 				exit;
+
+			case 'restore_backup':
+				check_admin_referer( 'rlm_restore_backup' );
+				if ( ! current_user_can( 'manage_options' ) ) {
+					wp_die( esc_html__( 'You do not have permission to restore backups.', 'royal-lead-manager' ), 403 );
+				}
+				if ( empty( $_FILES['backup_file']['tmp_name'] ) || ! empty( $_FILES['backup_file']['error'] ) ) {
+					self::set_flash( 'error', __( 'Please upload a valid JSON backup file.', 'royal-lead-manager' ) );
+					wp_safe_redirect( RLM_Helpers::admin_url( 'import' ) . '#tab-backup' );
+					exit;
+				}
+				$ext = strtolower( pathinfo( sanitize_file_name( $_FILES['backup_file']['name'] ), PATHINFO_EXTENSION ) );
+				if ( 'json' !== $ext ) {
+					self::set_flash( 'error', __( 'Only .json backup files are supported.', 'royal-lead-manager' ) );
+					wp_safe_redirect( RLM_Helpers::admin_url( 'import' ) . '#tab-backup' );
+					exit;
+				}
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+				$json = file_get_contents( $_FILES['backup_file']['tmp_name'] );
+				$res  = RLM_Exchange::restore_backup( $json );
+				if ( is_wp_error( $res ) ) {
+					self::set_flash( 'error', $res->get_error_message(), __( 'Restore Failed', 'royal-lead-manager' ) );
+				} else {
+					self::set_flash(
+						'success',
+						sprintf(
+							/* translators: 1: leads added, 2: leads skipped, 3: templates added */
+							__( 'Restore complete: %1$d lead(s) added, %2$d skipped, %3$d template(s) added.', 'royal-lead-manager' ),
+							$res['leads_added'],
+							$res['leads_skipped'],
+							$res['templates_added']
+						),
+						__( 'Backup Restored', 'royal-lead-manager' )
+					);
+				}
+				wp_safe_redirect( RLM_Helpers::admin_url( 'import' ) . '#tab-backup' );
+				exit;
 		}
 	}
 
 	/**
-	 * Handle direct GET CSV export with nonce verification.
+	 * Handle direct GET CSV / XLSX / JSON backup export with nonce verification.
 	 */
 	public static function handle_csv_export() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( empty( $_GET['rlm_export'] ) || 'csv' !== $_GET['rlm_export'] ) {
+		if ( empty( $_GET['rlm_export'] ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$format = sanitize_key( wp_unslash( $_GET['rlm_export'] ) );
+		if ( ! in_array( $format, array( 'csv', 'xlsx', 'backup' ), true ) ) {
 			return;
 		}
 		if ( ! RLM_Helpers::current_user_can_manage() ) {
 			wp_die( esc_html__( 'Unauthorized.', 'royal-lead-manager' ) );
 		}
+
+		if ( 'backup' === $format ) {
+			check_admin_referer( 'rlm_export_backup' );
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_die( esc_html__( 'Only administrators can export full backups.', 'royal-lead-manager' ), 403 );
+			}
+			RLM_Exchange::stream_backup();
+			exit;
+		}
+
 		check_admin_referer( 'rlm_export_csv' );
 
 		$filters = array(
@@ -475,19 +562,26 @@ class RLM_Admin {
 			'status'          => isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '',
 			'whatsapp_status' => isset( $_GET['whatsapp_status'] ) ? sanitize_key( wp_unslash( $_GET['whatsapp_status'] ) ) : '',
 			'area'            => isset( $_GET['area'] ) ? sanitize_text_field( wp_unslash( $_GET['area'] ) ) : '',
+			'tag'             => isset( $_GET['tag'] ) ? sanitize_text_field( wp_unslash( $_GET['tag'] ) ) : '',
+			'min_score'       => isset( $_GET['min_score'] ) ? sanitize_text_field( wp_unslash( $_GET['min_score'] ) ) : '',
 		);
 
-		RLM_Leads::export_csv( $filters );
+		RLM_Leads::export( $filters, $format );
 		exit;
 	}
 
 	/**
 	 * Verify AJAX capability & nonce.
+	 *
+	 * @param bool $require_admin Require manage_options for sensitive settings/key/gateway actions.
 	 */
-	private static function verify_ajax() {
+	private static function verify_ajax( $require_admin = false ) {
 		check_ajax_referer( 'rlm_ajax_nonce', 'nonce' );
 		if ( ! RLM_Helpers::current_user_can_manage() ) {
 			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'royal-lead-manager' ) ), 403 );
+		}
+		if ( $require_admin && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Administrator permission required.', 'royal-lead-manager' ) ), 403 );
 		}
 	}
 
@@ -586,6 +680,22 @@ class RLM_Admin {
 	}
 
 	/**
+	 * AJAX: Fetch a single lead record to populate the Edit Lead drawer modal.
+	 */
+	public static function ajax_get_lead() {
+		self::verify_ajax();
+		$lead_id = isset( $_POST['lead_id'] ) ? absint( $_POST['lead_id'] ) : 0;
+		if ( $lead_id <= 0 ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid lead ID.', 'royal-lead-manager' ) ), 400 );
+		}
+		$lead = RLM_Leads::get( $lead_id );
+		if ( ! $lead ) {
+			wp_send_json_error( array( 'message' => __( 'Lead not found.', 'royal-lead-manager' ) ), 404 );
+		}
+		wp_send_json_success( array( 'lead' => $lead ) );
+	}
+
+	/**
 	 * AJAX: Render template preview with sample data.
 	 */
 	public static function ajax_template_preview() {
@@ -604,7 +714,7 @@ class RLM_Admin {
 	 * AJAX: Send a test campaign email before launching.
 	 */
 	public static function ajax_test_email() {
-		self::verify_ajax();
+		self::verify_ajax( true );
 		$tpl_id = isset( $_POST['template_id'] ) ? absint( $_POST['template_id'] ) : 0;
 		$to     = isset( $_POST['to_email'] ) ? sanitize_email( wp_unslash( $_POST['to_email'] ) ) : get_option( 'admin_email' );
 		$res    = RLM_Campaigns::send_test_email( $tpl_id, $to );
@@ -626,7 +736,7 @@ class RLM_Admin {
 	 * AJAX: Check SMS gateway account balance.
 	 */
 	public static function ajax_sms_balance() {
-		self::verify_ajax();
+		self::verify_ajax( true );
 		$res = RLM_Campaigns::check_sms_balance();
 		if ( empty( $res['ok'] ) ) {
 			wp_send_json_error( array( 'message' => $res['error'] ), 400 );
@@ -725,8 +835,9 @@ class RLM_Admin {
 	 * AJAX: Regenerate REST API key (returns plaintext key once).
 	 */
 	public static function ajax_regenerate_api_key() {
-		self::verify_ajax();
+		self::verify_ajax( true );
 		$key = RLM_Settings::generate_api_key();
+		RLM_Helpers::audit( 'api_key_regenerated', 'REST API key regenerated' );
 		wp_send_json_success(
 			array(
 				'key'    => $key,
@@ -739,9 +850,423 @@ class RLM_Admin {
 	 * AJAX: Revoke REST API key.
 	 */
 	public static function ajax_revoke_api_key() {
-		self::verify_ajax();
+		self::verify_ajax( true );
 		RLM_Settings::revoke_api_key();
+		RLM_Helpers::audit( 'api_key_revoked', 'REST API key revoked' );
 		wp_send_json_success( array( 'revoked' => true ) );
+	}
+
+	/**
+	 * AJAX: Merge a duplicate lead into a primary lead.
+	 */
+	public static function ajax_merge_duplicates() {
+		self::verify_ajax();
+		$primary_id   = isset( $_POST['primary_id'] ) ? absint( $_POST['primary_id'] ) : 0;
+		$secondary_id = isset( $_POST['secondary_id'] ) ? absint( $_POST['secondary_id'] ) : 0;
+		$res          = RLM_Duplicates::merge( $primary_id, $secondary_id );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( array( 'primary_id' => $primary_id, 'secondary_id' => $secondary_id ) );
+	}
+
+	/**
+	 * AJAX: Re-queue failed items in a campaign for retry.
+	 */
+	public static function ajax_retry_campaign() {
+		self::verify_ajax();
+		$campaign_id = isset( $_POST['campaign_id'] ) ? absint( $_POST['campaign_id'] ) : 0;
+		$count       = RLM_Queue::retry_failed( $campaign_id );
+		wp_send_json_success(
+			array(
+				'requeued' => $count,
+				'message'  => sprintf(
+					/* translators: %d: number of items re-queued */
+					__( '%d failed item(s) re-queued for retry.', 'royal-lead-manager' ),
+					$count
+				),
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Send daily follow-up reminder digest immediately (manual trigger).
+	 */
+	public static function ajax_send_digest_now() {
+		self::verify_ajax( true );
+		$res = RLM_Reminders::send_daily_digest( true );
+		wp_send_json_success(
+			array(
+				'sent'    => $res['sent'],
+				'leads'   => $res['leads'],
+				'message' => sprintf(
+					/* translators: 1: emails sent, 2: due leads */
+					__( 'Digest sent to %1$d recipient(s) covering %2$d due follow-up(s).', 'royal-lead-manager' ),
+					$res['sent'],
+					$res['leads']
+				),
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Manually sync recent WooCommerce orders into leads.
+	 */
+	public static function ajax_sync_wc() {
+		self::verify_ajax( true );
+		if ( ! function_exists( 'wc_get_orders' ) ) {
+			wp_send_json_error( array( 'message' => __( 'WooCommerce is not active on this site.', 'royal-lead-manager' ) ), 400 );
+		}
+		$count = RLM_Integrations::sync_wc_orders( 100 );
+		wp_send_json_success(
+			array(
+				'synced'  => $count,
+				'message' => sprintf(
+					/* translators: %d: number of orders synced */
+					__( 'Synced %d WooCommerce order(s) into leads.', 'royal-lead-manager' ),
+					$count
+				),
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Dismiss the first-run onboarding guide banner.
+	 */
+	public static function ajax_dismiss_onboarding() {
+		self::verify_ajax();
+		update_user_meta( get_current_user_id(), 'rlm_onboarding_dismissed', 1 );
+		wp_send_json_success( array( 'dismissed' => true ) );
+	}
+
+	/**
+	 * AJAX: Send a synchronous test webhook request.
+	 */
+	public static function ajax_test_webhook() {
+		self::verify_ajax( true );
+		$res = RLM_Integrations::send_test_webhook();
+		if ( ! $res['ok'] ) {
+			$msg = $res['error'] ? $res['error'] : sprintf( __( 'Webhook returned HTTP %d.', 'royal-lead-manager' ), $res['code'] );
+			wp_send_json_error( array( 'message' => $msg ), 400 );
+		}
+		wp_send_json_success(
+			array(
+				'message' => sprintf(
+					/* translators: %d: HTTP status code */
+					__( 'Test webhook delivered (HTTP %d).', 'royal-lead-manager' ),
+					$res['code']
+				),
+			)
+		);
+	}
+
+	/**
+	 * Map a menu slug or short page slug to a canonical page key.
+	 *
+	 * @param string $raw Raw slug from request.
+	 * @return string Empty string if unrecognized.
+	 */
+	private static function normalize_page_key( $raw ) {
+		$raw = sanitize_key( $raw );
+		$map = array(
+			'royal-lead-manager' => 'dashboard',
+			'dashboard'          => 'dashboard',
+			'rlm-leads'          => 'leads',
+			'leads'              => 'leads',
+			'rlm-batch'          => 'batch',
+			'batch'              => 'batch',
+			'rlm-followups'      => 'followups',
+			'followups'          => 'followups',
+			'rlm-templates'      => 'templates',
+			'templates'          => 'templates',
+			'rlm-import'         => 'import',
+			'import'             => 'import',
+			'rlm-campaigns'      => 'campaigns',
+			'campaigns'          => 'campaigns',
+			'rlm-settings'       => 'settings',
+			'settings'           => 'settings',
+			'rlm-about'          => 'about',
+			'about'              => 'about',
+		);
+		return isset( $map[ $raw ] ) ? $map[ $raw ] : '';
+	}
+
+	/**
+	 * Build view name and template variables for any RLM screen.
+	 *
+	 * @param string $page  Canonical page key.
+	 * @param array  $query Optional sanitized query parameters.
+	 * @return array{view:string,vars:array}|WP_Error
+	 */
+	private static function get_view_data( $page, $query = array() ) {
+		switch ( $page ) {
+			case 'dashboard':
+				$stats     = RLM_Leads::get_stats();
+				$followups = RLM_Leads::query(
+					array(
+						'followup_filter' => 'due',
+						'orderby'         => 'next_followup',
+						'order'           => 'ASC',
+						'per_page'        => 8,
+					)
+				);
+				return array(
+					'view' => 'dashboard',
+					'vars' => array(
+						'current_page' => 'dashboard',
+						'page_title'   => __( 'Dashboard', 'royal-lead-manager' ),
+						'stats'        => $stats,
+						'due_leads'    => $followups['items'],
+					),
+				);
+
+			case 'leads':
+				$action = isset( $query['action'] ) ? sanitize_key( $query['action'] ) : 'list';
+				$id     = isset( $query['id'] ) ? absint( $query['id'] ) : 0;
+
+				if ( 'view' === $action && $id > 0 ) {
+					$lead = RLM_Leads::get( $id );
+					if ( ! $lead ) {
+						return new WP_Error( 'rlm_lead_not_found', __( 'Lead not found.', 'royal-lead-manager' ), array( 'status' => 404 ) );
+					}
+					return array(
+						'view' => 'lead-detail',
+						'vars' => array(
+							'current_page' => 'leads',
+							'page_title'   => $lead['name'],
+							'lead'         => $lead,
+							'activities'   => RLM_Leads::get_activities( $id, 100 ),
+							'wa_templates' => RLM_Templates::get_all( 'whatsapp' ),
+						),
+					);
+				}
+
+				$auto_open_drawer = '';
+				$auto_lead_id     = 0;
+				if ( 'add' === $action ) {
+					$auto_open_drawer = 'add';
+				} elseif ( 'edit' === $action && $id > 0 ) {
+					$auto_open_drawer = 'edit';
+					$auto_lead_id     = $id;
+				}
+
+				$filters = array(
+					'search'          => isset( $query['s'] ) ? sanitize_text_field( $query['s'] ) : '',
+					'type'            => isset( $query['type'] ) ? sanitize_key( $query['type'] ) : '',
+					'product'         => isset( $query['product'] ) ? sanitize_text_field( $query['product'] ) : '',
+					'status'          => isset( $query['status'] ) ? sanitize_key( $query['status'] ) : '',
+					'whatsapp_status' => isset( $query['whatsapp_status'] ) ? sanitize_key( $query['whatsapp_status'] ) : '',
+					'area'            => isset( $query['area'] ) ? sanitize_text_field( $query['area'] ) : '',
+					'tag'             => isset( $query['tag'] ) ? sanitize_text_field( $query['tag'] ) : '',
+					'min_score'       => isset( $query['min_score'] ) ? sanitize_text_field( $query['min_score'] ) : '',
+					'orderby'         => isset( $query['orderby'] ) ? sanitize_key( $query['orderby'] ) : 'created_at',
+					'order'           => isset( $query['order'] ) ? sanitize_key( $query['order'] ) : 'DESC',
+					'no_limit'        => false,
+					'per_page'        => 250,
+					'page'            => isset( $query['paged'] ) ? max( 1, absint( $query['paged'] ) ) : 1,
+				);
+
+				$result = RLM_Leads::query( $filters );
+
+				return array(
+					'view' => 'leads',
+					'vars' => array(
+						'current_page'     => 'leads',
+						'page_title'       => __( 'All Leads', 'royal-lead-manager' ),
+						'filters'          => $filters,
+						'result'           => $result,
+						'areas'            => RLM_Leads::distinct_values( 'area' ),
+						'products'         => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
+						'all_tags'         => RLM_Leads::all_tags(),
+						'duplicate_groups' => RLM_Duplicates::find_groups( 30 ),
+						'users'            => RLM_Settings::get_assignable_users(),
+						'auto_open_drawer' => $auto_open_drawer,
+						'auto_lead_id'     => $auto_lead_id,
+					),
+				);
+
+			case 'batch':
+				$active   = RLM_Batch::get_active_batch();
+				$new_left = RLM_Leads::query(
+					array(
+						'status'          => 'new',
+						'exclude_opt_out' => true,
+						'per_page'        => 1,
+					)
+				);
+				return array(
+					'view' => 'batch',
+					'vars' => array(
+						'current_page' => 'batch',
+						'page_title'   => __( "Today's WhatsApp Batch", 'royal-lead-manager' ),
+						'batch'        => $active,
+						'new_count'    => $new_left['total'],
+						'products'     => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
+					),
+				);
+
+			case 'followups':
+				$filter = isset( $query['filter'] ) ? sanitize_key( $query['filter'] ) : 'all_scheduled';
+				if ( ! in_array( $filter, array( 'due', 'overdue', 'today', 'upcoming', 'all_scheduled' ), true ) ) {
+					$filter = 'all_scheduled';
+				}
+
+				$result = RLM_Leads::query(
+					array(
+						'followup_filter' => $filter,
+						'orderby'         => 'next_followup',
+						'order'           => 'ASC',
+						'per_page'        => 300,
+					)
+				);
+
+				return array(
+					'view' => 'followups',
+					'vars' => array(
+						'current_page' => 'followups',
+						'page_title'   => __( 'Follow-ups', 'royal-lead-manager' ),
+						'filter'       => $filter,
+						'leads'        => $result['items'],
+						'wa_templates' => RLM_Templates::get_all( 'whatsapp' ),
+					),
+				);
+
+			case 'templates':
+				$edit_id = isset( $query['edit'] ) ? absint( $query['edit'] ) : 0;
+				$editing = $edit_id > 0 ? RLM_Templates::get( $edit_id ) : null;
+				return array(
+					'view' => 'templates',
+					'vars' => array(
+						'current_page' => 'templates',
+						'page_title'   => __( 'Message Templates', 'royal-lead-manager' ),
+						'templates'    => RLM_Templates::get_all(),
+						'editing'      => $editing,
+					),
+				);
+
+			case 'import':
+				$step   = isset( $query['step'] ) ? sanitize_key( $query['step'] ) : 'upload';
+				$buffer = get_transient( 'rlm_import_buffer_' . get_current_user_id() );
+				$report = get_transient( 'rlm_import_report_' . get_current_user_id() );
+				return array(
+					'view' => 'import',
+					'vars' => array(
+						'current_page' => 'import',
+						'page_title'   => __( 'Import / Export Leads', 'royal-lead-manager' ),
+						'step'         => $step,
+						'buffer'       => is_array( $buffer ) ? $buffer : null,
+						'report'       => is_array( $report ) ? $report : null,
+					),
+				);
+
+			case 'campaigns':
+				$view_id     = isset( $query['view'] ) ? absint( $query['view'] ) : 0;
+				$campaign    = $view_id > 0 ? RLM_Campaigns::get( $view_id ) : null;
+				$queue_items = $campaign ? RLM_Queue::get_campaign_items( $view_id, 200 ) : array();
+
+				return array(
+					'view' => 'campaigns',
+					'vars' => array(
+						'current_page'    => 'campaigns',
+						'page_title'      => __( 'Email & SMS Campaigns', 'royal-lead-manager' ),
+						'email_enabled'   => RLM_Campaigns::is_email_enabled(),
+						'sms_enabled'     => RLM_Campaigns::is_sms_enabled(),
+						'campaigns'       => RLM_Campaigns::get_all(),
+						'email_templates' => RLM_Templates::get_all( 'email' ),
+						'sms_templates'   => RLM_Templates::get_all( 'sms' ),
+						'areas'           => RLM_Leads::distinct_values( 'area' ),
+						'products'        => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
+						'view_campaign'   => $campaign,
+						'queue_items'     => $queue_items,
+					),
+				);
+
+			case 'settings':
+				if ( ! current_user_can( 'manage_options' ) ) {
+					return new WP_Error( 'rlm_forbidden', __( 'Administrator permission is required to access Settings.', 'royal-lead-manager' ), array( 'status' => 403 ) );
+				}
+				return array(
+					'view' => 'settings',
+					'vars' => array(
+						'current_page' => 'settings',
+						'page_title'   => __( 'Settings', 'royal-lead-manager' ),
+						'settings'     => RLM_Settings::get_all(),
+						'all_users'    => get_users(
+							array(
+								'orderby' => 'display_name',
+								'order'   => 'ASC',
+							)
+						),
+					),
+				);
+
+			case 'about':
+				return array(
+					'view' => 'about',
+					'vars' => array(
+						'current_page' => 'about',
+						'page_title'   => __( "About & What's New", 'royal-lead-manager' ),
+						'changelog'    => RLM_Changelog::get_grouped_by_day(),
+						'check_url'    => wp_nonce_url( admin_url( 'plugins.php?rlm_check_update=1' ), 'rlm_check_update' ),
+					),
+				);
+		}
+
+		return new WP_Error( 'rlm_invalid_page', __( 'Invalid page requested.', 'royal-lead-manager' ), array( 'status' => 400 ) );
+	}
+
+	/**
+	 * AJAX: Return rendered inner view HTML for instant tab navigation.
+	 */
+	public static function ajax_load_view() {
+		self::verify_ajax();
+
+		$raw_page = isset( $_POST['page'] ) ? wp_unslash( $_POST['page'] ) : 'dashboard';
+		$page     = self::normalize_page_key( $raw_page );
+		if ( '' === $page ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid page requested.', 'royal-lead-manager' ) ), 400 );
+		}
+
+		$query = array();
+		if ( isset( $_POST['query'] ) && is_array( $_POST['query'] ) ) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw_query = wp_unslash( $_POST['query'] );
+			$allowed   = array( 'action', 'id', 's', 'type', 'product', 'status', 'whatsapp_status', 'area', 'tag', 'min_score', 'orderby', 'order', 'paged', 'filter', 'edit', 'step', 'view' );
+			foreach ( $allowed as $key ) {
+				if ( isset( $raw_query[ $key ] ) && is_scalar( $raw_query[ $key ] ) ) {
+					$query[ $key ] = (string) $raw_query[ $key ];
+				}
+			}
+		}
+
+		$payload = self::get_view_data( $page, $query );
+		if ( is_wp_error( $payload ) ) {
+			$err_data = $payload->get_error_data();
+			$status   = is_array( $err_data ) && isset( $err_data['status'] ) ? (int) $err_data['status'] : 400;
+			wp_send_json_error( array( 'message' => $payload->get_error_message() ), $status );
+		}
+
+		$file = RLM_PLUGIN_DIR . 'templates/' . $payload['view'] . '.php';
+		if ( ! file_exists( $file ) ) {
+			wp_send_json_error( array( 'message' => __( 'View template not found.', 'royal-lead-manager' ) ), 404 );
+		}
+
+		ob_start();
+		// phpcs:ignore WordPress.PHP.DontExtract.extract_extract
+		extract( $payload['vars'], EXTR_SKIP );
+		include $file;
+		$html = ob_get_clean();
+
+		$menu_slug = 'dashboard' === $page ? 'royal-lead-manager' : 'rlm-' . $page;
+
+		wp_send_json_success(
+			array(
+				'page'       => $page,
+				'menu_slug'  => $menu_slug,
+				'page_title' => isset( $payload['vars']['page_title'] ) ? $payload['vars']['page_title'] : '',
+				'html'       => $html,
+			)
+		);
 	}
 
 	/**
@@ -762,223 +1287,57 @@ class RLM_Admin {
 		extract( $vars, EXTR_SKIP );
 		include RLM_PLUGIN_DIR . 'templates/layout-header.php';
 		include $file;
-		echo '</div></div>';
+		include RLM_PLUGIN_DIR . 'templates/layout-footer.php';
+	}
+
+	/**
+	 * Helper to build and render a full admin screen.
+	 *
+	 * @param string $page Canonical page key.
+	 */
+	private static function render_page( $page ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$query   = wp_unslash( $_GET );
+		$payload = self::get_view_data( $page, is_array( $query ) ? $query : array() );
+		if ( is_wp_error( $payload ) ) {
+			wp_die( esc_html( $payload->get_error_message() ) );
+		}
+		self::render( $payload['view'], $payload['vars'] );
 	}
 
 	public static function render_dashboard_page() {
-		$stats     = RLM_Leads::get_stats();
-		$followups = RLM_Leads::query(
-			array(
-				'followup_filter' => 'due',
-				'orderby'         => 'next_followup',
-				'order'           => 'ASC',
-				'per_page'        => 8,
-			)
-		);
-		self::render(
-			'dashboard',
-			array(
-				'current_page' => 'dashboard',
-				'page_title'   => __( 'Dashboard', 'royal-lead-manager' ),
-				'stats'        => $stats,
-				'due_leads'    => $followups['items'],
-			)
-		);
+		self::render_page( 'dashboard' );
 	}
 
 	public static function render_leads_page() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : 'list';
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-
-		if ( 'add' === $action || ( 'edit' === $action && $id > 0 ) ) {
-			$lead = $id > 0 ? RLM_Leads::get( $id ) : null;
-			self::render(
-				'lead-form',
-				array(
-					'current_page' => 'leads',
-					'page_title'   => $lead ? __( 'Edit Lead', 'royal-lead-manager' ) : __( 'Add New Lead', 'royal-lead-manager' ),
-					'lead'         => $lead,
-				)
-			);
-			return;
-		}
-
-		if ( 'view' === $action && $id > 0 ) {
-			$lead = RLM_Leads::get( $id );
-			if ( ! $lead ) {
-				wp_die( esc_html__( 'Lead not found.', 'royal-lead-manager' ) );
-			}
-			self::render(
-				'lead-detail',
-				array(
-					'current_page' => 'leads',
-					'page_title'   => $lead['name'],
-					'lead'         => $lead,
-					'activities'   => RLM_Leads::get_activities( $id, 100 ),
-					'wa_templates' => RLM_Templates::get_all( 'whatsapp' ),
-				)
-			);
-			return;
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$filters = array(
-			'search'          => isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '',
-			'type'            => isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : '',
-			'product'         => isset( $_GET['product'] ) ? sanitize_text_field( wp_unslash( $_GET['product'] ) ) : '',
-			'status'          => isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '',
-			'whatsapp_status' => isset( $_GET['whatsapp_status'] ) ? sanitize_key( wp_unslash( $_GET['whatsapp_status'] ) ) : '',
-			'area'            => isset( $_GET['area'] ) ? sanitize_text_field( wp_unslash( $_GET['area'] ) ) : '',
-			'orderby'         => isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : 'created_at',
-			'order'           => isset( $_GET['order'] ) ? sanitize_key( wp_unslash( $_GET['order'] ) ) : 'DESC',
-			'no_limit'        => false,
-			'per_page'        => 250,
-			'page'            => isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1,
-		);
-
-		$result = RLM_Leads::query( $filters );
-
-		self::render(
-			'leads',
-			array(
-				'current_page' => 'leads',
-				'page_title'   => __( 'All Leads', 'royal-lead-manager' ),
-				'filters'      => $filters,
-				'result'       => $result,
-				'areas'        => RLM_Leads::distinct_values( 'area' ),
-				'products'     => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
-				'users'        => get_users( array( 'fields' => array( 'ID', 'display_name' ) ) ),
-			)
-		);
+		self::render_page( 'leads' );
 	}
 
 	public static function render_batch_page() {
-		$active   = RLM_Batch::get_active_batch();
-		$new_left = RLM_Leads::query(
-			array(
-				'status'          => 'new',
-				'exclude_opt_out' => true,
-				'per_page'        => 1,
-			)
-		);
-		self::render(
-			'batch',
-			array(
-				'current_page' => 'batch',
-				'page_title'   => __( "Today's WhatsApp Batch", 'royal-lead-manager' ),
-				'batch'        => $active,
-				'new_count'    => $new_left['total'],
-				'products'     => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
-			)
-		);
+		self::render_page( 'batch' );
 	}
 
 	public static function render_followups_page() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$filter = isset( $_GET['filter'] ) ? sanitize_key( wp_unslash( $_GET['filter'] ) ) : 'all_scheduled';
-		if ( ! in_array( $filter, array( 'due', 'overdue', 'today', 'upcoming', 'all_scheduled' ), true ) ) {
-			$filter = 'all_scheduled';
-		}
-
-		$result = RLM_Leads::query(
-			array(
-				'followup_filter' => $filter,
-				'orderby'         => 'next_followup',
-				'order'           => 'ASC',
-				'per_page'        => 300,
-			)
-		);
-
-		self::render(
-			'followups',
-			array(
-				'current_page' => 'followups',
-				'page_title'   => __( 'Follow-ups', 'royal-lead-manager' ),
-				'filter'       => $filter,
-				'leads'        => $result['items'],
-				'wa_templates' => RLM_Templates::get_all( 'whatsapp' ),
-			)
-		);
+		self::render_page( 'followups' );
 	}
 
 	public static function render_templates_page() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$edit_id = isset( $_GET['edit'] ) ? absint( $_GET['edit'] ) : 0;
-		$editing = $edit_id > 0 ? RLM_Templates::get( $edit_id ) : null;
-		self::render(
-			'templates',
-			array(
-				'current_page' => 'templates',
-				'page_title'   => __( 'Message Templates', 'royal-lead-manager' ),
-				'templates'    => RLM_Templates::get_all(),
-				'editing'      => $editing,
-			)
-		);
+		self::render_page( 'templates' );
 	}
 
 	public static function render_import_page() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$step   = isset( $_GET['step'] ) ? sanitize_key( wp_unslash( $_GET['step'] ) ) : 'upload';
-		$buffer = get_transient( 'rlm_import_buffer_' . get_current_user_id() );
-		$report = get_transient( 'rlm_import_report_' . get_current_user_id() );
-		self::render(
-			'import',
-			array(
-				'current_page' => 'import',
-				'page_title'   => __( 'Import / Export Leads', 'royal-lead-manager' ),
-				'step'         => $step,
-				'buffer'       => is_array( $buffer ) ? $buffer : null,
-				'report'       => is_array( $report ) ? $report : null,
-			)
-		);
+		self::render_page( 'import' );
 	}
 
 	public static function render_campaigns_page() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$view_id     = isset( $_GET['view'] ) ? absint( $_GET['view'] ) : 0;
-		$campaign    = $view_id > 0 ? RLM_Campaigns::get( $view_id ) : null;
-		$queue_items = $campaign ? RLM_Queue::get_campaign_items( $view_id, 200 ) : array();
-
-		self::render(
-			'campaigns',
-			array(
-				'current_page'    => 'campaigns',
-				'page_title'      => __( 'Email & SMS Campaigns', 'royal-lead-manager' ),
-				'email_enabled'   => RLM_Campaigns::is_email_enabled(),
-				'sms_enabled'     => RLM_Campaigns::is_sms_enabled(),
-				'campaigns'       => RLM_Campaigns::get_all(),
-				'email_templates' => RLM_Templates::get_all( 'email' ),
-				'sms_templates'   => RLM_Templates::get_all( 'sms' ),
-				'areas'           => RLM_Leads::distinct_values( 'area' ),
-				'products'        => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
-				'view_campaign'   => $campaign,
-				'queue_items'     => $queue_items,
-			)
-		);
+		self::render_page( 'campaigns' );
 	}
 
 	public static function render_settings_page() {
-		self::render(
-			'settings',
-			array(
-				'current_page' => 'settings',
-				'page_title'   => __( 'Settings', 'royal-lead-manager' ),
-				'settings'     => RLM_Settings::get_all(),
-			)
-		);
+		self::render_page( 'settings' );
 	}
 
 	public static function render_about_page() {
-		self::render(
-			'about',
-			array(
-				'current_page'  => 'about',
-				'page_title'    => __( 'About & What\'s New', 'royal-lead-manager' ),
-				'changelog'     => RLM_Changelog::get_grouped_by_day(),
-				'check_url'     => wp_nonce_url( admin_url( 'plugins.php?rlm_check_update=1' ), 'rlm_check_update' ),
-			)
-		);
+		self::render_page( 'about' );
 	}
 }

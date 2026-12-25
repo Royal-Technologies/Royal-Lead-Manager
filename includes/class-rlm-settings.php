@@ -27,6 +27,19 @@ class RLM_Settings {
 			'product_priority'          => array(),
 			'lead_types'                => array( 'school', 'clinic', 'shop', 'other' ),
 			'custom_statuses'           => array(),
+			'assignable_users'          => array(),
+			'custom_fields'             => array(),
+			'followup_digest'           => 0,
+			'digest_extra_emails'       => '',
+			'int_rafin_forms'           => 1,
+			'int_cf7'                   => 0,
+			'int_wpforms'               => 0,
+			'int_elementor'             => 0,
+			'int_woocommerce'           => 0,
+			'int_default_tag'           => '',
+			'webhook_url'               => '',
+			'webhook_secret'            => '',
+			'webhook_events'            => array( 'lead_created', 'status_changed' ),
 			'enable_bulk_email'         => 0,
 			'enable_bulk_sms'           => 0,
 			'email_from_name'           => get_bloginfo( 'name' ) ? get_bloginfo( 'name' ) : 'Royal Technologies',
@@ -129,6 +142,9 @@ class RLM_Settings {
 		$updated['lead_types']            = isset( $raw['lead_types'] ) ? array_map( 'sanitize_key', RLM_Helpers::parse_list( wp_unslash( $raw['lead_types'] ) ) ) : $current['lead_types'];
 		$updated['custom_statuses']       = isset( $raw['custom_statuses'] ) ? array_map( 'sanitize_key', RLM_Helpers::parse_list( wp_unslash( $raw['custom_statuses'] ) ) ) : $current['custom_statuses'];
 
+		$updated['custom_fields']         = isset( $raw['custom_fields'] ) ? RLM_Helpers::parse_list( wp_unslash( $raw['custom_fields'] ) ) : $current['custom_fields'];
+		$updated['custom_fields']         = array_slice( array_values( (array) $updated['custom_fields'] ), 0, 20 );
+
 		// Ensure core lead types stay non-empty.
 		$updated['lead_types'] = array_values( array_unique( array_filter( $updated['lead_types'] ) ) );
 		if ( empty( $updated['lead_types'] ) ) {
@@ -136,7 +152,42 @@ class RLM_Settings {
 		}
 		$updated['custom_statuses'] = array_values( array_unique( array_filter( $updated['custom_statuses'] ) ) );
 
+		if ( ! empty( $raw['assignable_users_submitted'] ) ) {
+			$raw_users = isset( $raw['assignable_users'] ) ? (array) wp_unslash( $raw['assignable_users'] ) : array();
+			$user_ids  = array_values( array_unique( array_filter( array_map( 'absint', $raw_users ) ) ) );
+			if ( ! empty( $user_ids ) ) {
+				$existing_ids = get_users(
+					array(
+						'include' => $user_ids,
+						'fields'  => 'ID',
+					)
+				);
+				$user_ids = array_values( array_map( 'absint', (array) $existing_ids ) );
+			}
+			$updated['assignable_users'] = $user_ids;
+		}
+
 		$updated['enable_bulk_email']        = ! empty( $raw['enable_bulk_email'] ) ? 1 : 0;
+		$updated['followup_digest']          = ! empty( $raw['followup_digest'] ) ? 1 : 0;
+		$updated['digest_extra_emails']      = isset( $raw['digest_extra_emails'] ) ? implode( ', ', array_filter( array_map( 'sanitize_email', RLM_Helpers::parse_list( wp_unslash( $raw['digest_extra_emails'] ) ) ) ) ) : $current['digest_extra_emails'];
+
+		if ( ! empty( $raw['integrations_submitted'] ) ) {
+			$updated['int_rafin_forms'] = ! empty( $raw['int_rafin_forms'] ) ? 1 : 0;
+			$updated['int_cf7']         = ! empty( $raw['int_cf7'] ) ? 1 : 0;
+			$updated['int_wpforms']     = ! empty( $raw['int_wpforms'] ) ? 1 : 0;
+			$updated['int_elementor']   = ! empty( $raw['int_elementor'] ) ? 1 : 0;
+			$updated['int_woocommerce'] = ! empty( $raw['int_woocommerce'] ) ? 1 : 0;
+			$updated['int_default_tag'] = isset( $raw['int_default_tag'] ) ? sanitize_text_field( wp_unslash( $raw['int_default_tag'] ) ) : '';
+			$updated['webhook_url']     = isset( $raw['webhook_url'] ) ? esc_url_raw( trim( wp_unslash( $raw['webhook_url'] ) ) ) : '';
+			if ( ! empty( $raw['webhook_secret_clear'] ) ) {
+				$updated['webhook_secret'] = '';
+			} elseif ( isset( $raw['webhook_secret'] ) && '' !== trim( wp_unslash( $raw['webhook_secret'] ) ) ) {
+				$updated['webhook_secret'] = sanitize_text_field( wp_unslash( $raw['webhook_secret'] ) );
+			}
+			$allowed_ev                = array( 'lead_created', 'status_changed' );
+			$raw_ev                    = isset( $raw['webhook_events'] ) ? (array) wp_unslash( $raw['webhook_events'] ) : array();
+			$updated['webhook_events'] = array_values( array_intersect( $allowed_ev, array_map( 'sanitize_key', $raw_ev ) ) );
+		}
 		$updated['enable_bulk_sms']          = ! empty( $raw['enable_bulk_sms'] ) ? 1 : 0;
 		$updated['delete_data_on_uninstall'] = ! empty( $raw['delete_data_on_uninstall'] ) ? 1 : 0;
 
@@ -179,6 +230,41 @@ class RLM_Settings {
 
 		update_option( self::OPTION_KEY, $updated, false );
 		return $updated;
+	}
+
+	/**
+	 * Get configured custom lead fields as key => label.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_custom_fields() {
+		$raw    = self::get( 'custom_fields', array() );
+		$fields = array();
+		if ( ! is_array( $raw ) ) {
+			return $fields;
+		}
+		foreach ( $raw as $label ) {
+			$label = trim( (string) $label );
+			if ( '' === $label ) {
+				continue;
+			}
+			$fields[ self::custom_field_key( $label ) ] = $label;
+		}
+		return $fields;
+	}
+
+	/**
+	 * Derive a stable storage key from a custom field label.
+	 *
+	 * @param string $label Field label.
+	 * @return string
+	 */
+	public static function custom_field_key( $label ) {
+		$key = sanitize_key( str_replace( ' ', '_', strtolower( remove_accents( (string) $label ) ) ) );
+		if ( '' === $key ) {
+			$key = 'cf' . substr( md5( (string) $label ), 0, 8 );
+		}
+		return substr( $key, 0, 40 );
 	}
 
 	/**
@@ -243,6 +329,65 @@ class RLM_Settings {
 	public static function get_product_priority() {
 		$list = self::get( 'product_priority', array() );
 		return is_array( $list ) ? array_values( array_filter( $list ) ) : array();
+	}
+
+	/**
+	 * Get assignable WordPress user IDs configured in Settings.
+	 *
+	 * @return int[]
+	 */
+	public static function get_assignable_user_ids() {
+		$ids = self::get( 'assignable_users', array() );
+		if ( ! is_array( $ids ) ) {
+			return array();
+		}
+		return array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+	}
+
+	/**
+	 * Get assignable WordPress users as user_id => display label.
+	 * Returns only users explicitly checked in Settings.
+	 * Appends (@username) when duplicate display names are selected.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function get_assignable_users() {
+		$ids = self::get_assignable_user_ids();
+		if ( empty( $ids ) ) {
+			return array();
+		}
+
+		$users = get_users(
+			array(
+				'include' => $ids,
+				'orderby' => 'display_name',
+				'order'   => 'ASC',
+				'fields'  => array( 'ID', 'display_name', 'user_login' ),
+			)
+		);
+
+		if ( empty( $users ) ) {
+			return array();
+		}
+
+		$name_counts = array();
+		foreach ( $users as $u ) {
+			$key                 = strtolower( trim( (string) $u->display_name ) );
+			$name_counts[ $key ] = isset( $name_counts[ $key ] ) ? $name_counts[ $key ] + 1 : 1;
+		}
+
+		$options = array();
+		foreach ( $users as $u ) {
+			$uid   = (int) $u->ID;
+			$label = (string) $u->display_name;
+			$key   = strtolower( trim( $label ) );
+			if ( isset( $name_counts[ $key ] ) && $name_counts[ $key ] > 1 && '' !== (string) $u->user_login ) {
+				$label .= ' (@' . $u->user_login . ')';
+			}
+			$options[ $uid ] = $label;
+		}
+
+		return $options;
 	}
 
 	/**

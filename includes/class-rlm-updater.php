@@ -403,6 +403,25 @@ class RLM_Updater {
 	}
 
 	/**
+	 * Ensure update package URLs come only from trusted GitHub HTTPS hosts.
+	 *
+	 * @param string $url Candidate package URL.
+	 * @return bool
+	 */
+	private function is_trusted_download_url( $url ) {
+		$url = trim( (string) $url );
+		if ( '' === $url || ! preg_match( '/^https:\/\//i', $url ) ) {
+			return false;
+		}
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		return in_array(
+			$host,
+			array( 'github.com', 'api.github.com', 'codeload.github.com', 'objects.githubusercontent.com' ),
+			true
+		);
+	}
+
+	/**
 	 * Merge manifest JSON and GitHub Release API data.
 	 *
 	 * @param object|false $manifest Manifest metadata.
@@ -444,7 +463,7 @@ class RLM_Updater {
 			$download_url = isset( $manifest->download_url ) ? (string) $manifest->download_url : '';
 		}
 
-		if ( '' === $version || '' === $download_url ) {
+		if ( '' === $version || '' === $download_url || ! $this->is_trusted_download_url( $download_url ) ) {
 			return false;
 		}
 

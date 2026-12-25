@@ -50,6 +50,9 @@ $rlm_nav_items = array(
 		'icon'  => 'dashicons-info',
 	),
 );
+if ( ! current_user_can( 'manage_options' ) ) {
+	unset( $rlm_nav_items['settings'] );
+}
 ?>
 <div class="wrap rlm-wrap">
 	<div class="rlm-app">
@@ -66,7 +69,7 @@ $rlm_nav_items = array(
 						<span class="rlm-version-pill">v<?php echo esc_html( RLM_VERSION ); ?></span>
 						<span class="rlm-free-pill"><?php esc_html_e( 'FREE', 'royal-lead-manager' ); ?></span>
 					</h1>
-					<p class="rlm-brand-subtitle"><?php echo esc_html( $page_title ); ?></p>
+					<p class="rlm-brand-subtitle" id="rlm-page-subtitle"><?php echo esc_html( $page_title ); ?></p>
 				</div>
 			</div>
 			<div class="rlm-topbar-actions">
@@ -74,10 +77,10 @@ $rlm_nav_items = array(
 					<span class="dashicons dashicons-format-chat"></span>
 					<span><?php esc_html_e( "Today's Batch", 'royal-lead-manager' ); ?></span>
 				</a>
-				<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'add' ) ) ); ?>" class="rlm-btn rlm-btn-primary">
+				<button type="button" class="rlm-btn rlm-btn-primary rlm-js-open-lead-add">
 					<span class="dashicons dashicons-plus-alt2"></span>
 					<span><?php esc_html_e( 'Add Lead', 'royal-lead-manager' ); ?></span>
-				</a>
+				</button>
 			</div>
 		</header>
 
@@ -87,9 +90,13 @@ $rlm_nav_items = array(
 				<a
 					href="<?php echo esc_url( RLM_Helpers::admin_url( $slug ) ); ?>"
 					class="rlm-nav-link <?php echo $is_active ? 'is-active' : ''; ?>"
+					data-rlm-nav-slug="<?php echo esc_attr( $slug ); ?>"
+					<?php echo $is_active ? 'aria-current="page"' : ''; ?>
 				>
 					<span class="dashicons <?php echo esc_attr( $item['icon'] ); ?>"></span>
 					<span><?php echo esc_html( $item['label'] ); ?></span>
 				</a>
 			<?php endforeach; ?>
 		</nav>
+		<div class="rlm-nav-progress" id="rlm-nav-progress" aria-hidden="true"></div>
+		<div class="rlm-page-content" id="rlm-page-content" data-page="<?php echo esc_attr( $current_page ); ?>">

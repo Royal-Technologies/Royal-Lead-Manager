@@ -178,11 +178,16 @@ if (!class_exists('Royal_Hub_Client')) {
                     if (empty($tm['name'])) {
                         return null;
                     }
+                    $default_color = 'linear-gradient(135deg,#0b6b4f,#084c38)';
+                    $raw_color     = sanitize_text_field((string) ($tm['color'] ?? $default_color));
+                    $safe_color    = preg_match('/^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla|linear-gradient|radial-gradient)\([a-zA-Z0-9\s,%.#-]+\))$/', $raw_color)
+                        ? $raw_color
+                        : $default_color;
                     return [
                         'name'     => sanitize_text_field((string) $tm['name']),
                         'role'     => sanitize_text_field((string) ($tm['role'] ?? '')),
                         'initials' => sanitize_text_field((string) ($tm['initials'] ?? '')),
-                        'color'    => sanitize_text_field((string) ($tm['color'] ?? 'linear-gradient(135deg,#0b6b4f,#084c38)')),
+                        'color'    => $safe_color,
                     ];
                 }),
                 'contact'        => [

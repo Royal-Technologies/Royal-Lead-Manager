@@ -68,8 +68,13 @@ class RLM_API {
 			'/batch',
 			array(
 				array(
-					'methods'             => WP_REST_Server::READABLE,
+					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( __CLASS__, 'get_batch' ),
+					'permission_callback' => array( __CLASS__, 'authenticate' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( __CLASS__, 'get_batch_legacy' ),
 					'permission_callback' => array( __CLASS__, 'authenticate' ),
 				),
 			)
@@ -86,6 +91,18 @@ class RLM_API {
 				),
 			)
 		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/webhook/form',
+			array(
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'ingest_form_webhook' ),
+					'permission_callback' => array( __CLASS__, 'authenticate' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -95,12 +112,31 @@ class RLM_API {
 	 * @return true|WP_Error
 	 */
 	public static function authenticate( WP_REST_Request $request ) {
+		// Enforce HTTPS on non-local environments (filterable for reverse proxies).
+		$host         = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$is_local     = in_array( $host, array( 'localhost', '127.0.0.1' ), true ) || '.test' === substr( $host, -5 );
+		$require_ssl  = (bool) apply_filters( 'rlm_api_require_https', ! $is_local );
+		if ( $require_ssl && ! is_ssl() ) {
+			return new WP_Error(
+				'rlm_https_required',
+				__( 'HTTPS is required for REST API requests.', 'royal-lead-manager' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		// Throttle repeated failed API key attempts per client IP.
+		$fail_check = self::check_failed_auth_limit();
+		if ( is_wp_error( $fail_check ) ) {
+			return $fail_check;
+		}
+
 		$api_key = $request->get_header( 'X-RLM-Key' );
 		if ( empty( $api_key ) ) {
 			$api_key = $request->get_header( 'x-rlm-key' );
 		}
 
 		if ( empty( $api_key ) || ! RLM_Settings::verify_api_key( $api_key ) ) {
+			self::record_failed_auth();
 			return new WP_Error(
 				'rlm_unauthorized',
 				__( 'Invalid or missing X-RLM-Key header.', 'royal-lead-manager' ),
@@ -114,6 +150,61 @@ class RLM_API {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Build a transient key for failed auth throttling based on client IP.
+	 *
+	 * @return string
+	 */
+	private static function failed_auth_bucket() {
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		return 'rlm_af_' . substr( hash( 'sha256', $ip ), 0, 20 );
+	}
+
+	/**
+	 * Reject requests from IPs with too many recent invalid API key attempts.
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function check_failed_auth_limit() {
+		$max_fails = 10;
+		$bucket    = self::failed_auth_bucket();
+		$data      = get_transient( $bucket );
+		if ( is_array( $data ) && ! empty( $data['reset'] ) && $data['reset'] > time() && (int) $data['count'] >= $max_fails ) {
+			$retry_after = max( 1, $data['reset'] - time() );
+			return new WP_Error(
+				'rlm_auth_throttled',
+				sprintf(
+					/* translators: %d: seconds to retry */
+					__( 'Too many failed authentication attempts. Retry after %d seconds.', 'royal-lead-manager' ),
+					$retry_after
+				),
+				array(
+					'status'      => 429,
+					'retry_after' => $retry_after,
+				)
+			);
+		}
+		return true;
+	}
+
+	/**
+	 * Increment failed authentication counter for current client IP.
+	 */
+	private static function record_failed_auth() {
+		$bucket = self::failed_auth_bucket();
+		$data   = get_transient( $bucket );
+		if ( ! is_array( $data ) || empty( $data['reset'] ) || $data['reset'] <= time() ) {
+			$data = array(
+				'count' => 1,
+				'reset' => time() + 60,
+			);
+			set_transient( $bucket, $data, 60 );
+			return;
+		}
+		$data['count']++;
+		set_transient( $bucket, $data, max( 1, $data['reset'] - time() ) );
 	}
 
 	/**
@@ -342,7 +433,7 @@ class RLM_API {
 	}
 
 	/**
-	 * GET /rlm/v1/batch?count=20
+	 * POST /rlm/v1/batch?count=20
 	 * Picks the next N new leads (marks them batch_given so they never repeat).
 	 *
 	 * @param WP_REST_Request $request Request.
@@ -366,6 +457,19 @@ class RLM_API {
 	}
 
 	/**
+	 * Legacy GET /rlm/v1/batch wrapper with deprecation headers.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public static function get_batch_legacy( WP_REST_Request $request ) {
+		$response = self::get_batch( $request );
+		$response->header( 'Warning', '299 - "GET /rlm/v1/batch is deprecated; use POST /rlm/v1/batch instead."' );
+		$response->header( 'X-RLM-Deprecated', 'Use POST /rlm/v1/batch' );
+		return $response;
+	}
+
+	/**
 	 * GET /rlm/v1/stats
 	 *
 	 * @return WP_REST_Response
@@ -376,6 +480,39 @@ class RLM_API {
 				'data' => RLM_Leads::get_stats(),
 			),
 			200
+		);
+	}
+
+	/**
+	 * POST /rlm/v1/webhook/form
+	 * Accepts generic form webhook payloads (including Rafin Addons Pro Webhook action).
+	 *
+	 * @param WP_REST_Request $request Incoming request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function ingest_form_webhook( WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) || empty( $params ) ) {
+			$params = $request->get_body_params();
+		}
+		if ( ! is_array( $params ) ) {
+			return new WP_Error( 'invalid_payload', __( 'Invalid webhook payload.', 'royal-lead-manager' ), array( 'status' => 400 ) );
+		}
+
+		$fields = isset( $params['fields'] ) && is_array( $params['fields'] ) ? $params['fields'] : $params;
+		$label  = ! empty( $params['form_name'] ) ? sanitize_text_field( (string) $params['form_name'] ) : 'Form Webhook';
+		$lead_id = RLM_Integrations::ingest_mapped_lead( $fields, $label, sprintf( __( 'Captured via REST webhook (%s).', 'royal-lead-manager' ), $label ) );
+
+		if ( ! $lead_id ) {
+			return new WP_Error( 'no_valid_phone', __( 'Could not find a valid Bangladeshi mobile number in payload.', 'royal-lead-manager' ), array( 'status' => 422 ) );
+		}
+
+		return new WP_REST_Response(
+			array(
+				'ok'      => true,
+				'lead_id' => $lead_id,
+			),
+			201
 		);
 	}
 }

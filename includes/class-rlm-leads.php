@@ -170,6 +170,16 @@ class RLM_Leads {
 			$data['assigned_to'] = isset( $input['assigned_to'] ) ? absint( $input['assigned_to'] ) : 0;
 		}
 
+		if ( array_key_exists( 'tags', $input ) ) {
+			$data['tags'] = RLM_Helpers::encode_tags( $input['tags'] );
+		} elseif ( ! $is_update ) {
+			$data['tags'] = '';
+		}
+
+		if ( array_key_exists( 'custom_fields', $input ) ) {
+			$data['custom_fields'] = self::encode_custom_fields( $input['custom_fields'] );
+		}
+
 		foreach ( array( 'last_contact', 'next_followup' ) as $date_field ) {
 			if ( ! $is_update || array_key_exists( $date_field, $input ) ) {
 				$sanitized           = isset( $input[ $date_field ] ) ? RLM_Helpers::sanitize_date( $input[ $date_field ] ) : '';
@@ -211,7 +221,18 @@ class RLM_Leads {
 			return new WP_Error( 'db_error', $wpdb->last_error ? $wpdb->last_error : __( 'Failed to save lead.', 'royal-lead-manager' ) );
 		}
 
-		return (int) $wpdb->insert_id;
+		$new_id = (int) $wpdb->insert_id;
+		RLM_Scoring::recalculate( $new_id );
+
+		/**
+		 * Fires after a lead has been created.
+		 *
+		 * @param int   $new_id Lead ID.
+		 * @param array $data   Saved column data.
+		 */
+		do_action( 'rlm_lead_created', $new_id, $data );
+
+		return $new_id;
 	}
 
 	/**
@@ -263,7 +284,27 @@ class RLM_Leads {
 					$new_lbl
 				)
 			);
+
+			/**
+			 * Fires when a lead's pipeline status changes.
+			 *
+			 * @param int    $id         Lead ID.
+			 * @param string $old_status Previous status slug.
+			 * @param string $new_status New status slug.
+			 */
+			do_action( 'rlm_lead_status_changed', $id, $existing['status'], $data['status'] );
 		}
+
+		RLM_Scoring::recalculate( $id );
+
+		/**
+		 * Fires after a lead has been updated.
+		 *
+		 * @param int   $id       Lead ID.
+		 * @param array $data     Changed columns.
+		 * @param array $existing Lead row before the update.
+		 */
+		do_action( 'rlm_lead_updated', $id, $data, $existing );
 
 		return true;
 	}
@@ -285,7 +326,110 @@ class RLM_Leads {
 		$wpdb->delete( RLM_DB::table( 'queue' ), array( 'lead_id' => $id ), array( '%d' ) );
 		$deleted = $wpdb->delete( RLM_DB::table( 'leads' ), array( 'id' => $id ), array( '%d' ) );
 
+		if ( $deleted ) {
+			/**
+			 * Fires after a lead has been deleted.
+			 *
+			 * @param int $id Lead ID.
+			 */
+			do_action( 'rlm_lead_deleted', $id );
+		}
+
 		return (bool) $deleted;
+	}
+
+	/**
+	 * Encode a custom-field array into JSON, keeping only keys configured in Settings.
+	 *
+	 * @param array|string $input Key => value pairs.
+	 * @return string JSON or empty string.
+	 */
+	public static function encode_custom_fields( $input ) {
+		if ( is_string( $input ) ) {
+			$decoded = json_decode( $input, true );
+			$input   = is_array( $decoded ) ? $decoded : array();
+		}
+		$allowed = RLM_Settings::get_custom_fields();
+		$clean   = array();
+		foreach ( (array) $input as $key => $value ) {
+			$key = sanitize_key( $key );
+			if ( '' === $key || ! isset( $allowed[ $key ] ) || is_array( $value ) ) {
+				continue;
+			}
+			$value = sanitize_text_field( (string) $value );
+			if ( '' !== $value ) {
+				$clean[ $key ] = $value;
+			}
+		}
+		return empty( $clean ) ? '' : wp_json_encode( $clean );
+	}
+
+	/**
+	 * Decode a lead's custom fields into an array.
+	 *
+	 * @param array|string $lead Lead row or raw JSON string.
+	 * @return array<string,string>
+	 */
+	public static function get_custom_fields_of( $lead ) {
+		$raw = is_array( $lead ) ? ( isset( $lead['custom_fields'] ) ? $lead['custom_fields'] : '' ) : (string) $lead;
+		if ( '' === (string) $raw ) {
+			return array();
+		}
+		$decoded = json_decode( (string) $raw, true );
+		return is_array( $decoded ) ? $decoded : array();
+	}
+
+	/**
+	 * Add tags to a lead (keeps existing ones).
+	 *
+	 * @param int          $lead_id Lead ID.
+	 * @param string|array $tags    Tags to add.
+	 * @return bool
+	 */
+	public static function add_tags( $lead_id, $tags ) {
+		$lead = self::get( $lead_id );
+		if ( ! $lead ) {
+			return false;
+		}
+		$merged = array_merge( RLM_Helpers::decode_tags( $lead['tags'] ), RLM_Helpers::normalize_tags( $tags ) );
+		$res    = self::update( $lead_id, array( 'tags' => $merged ) );
+		return ! is_wp_error( $res );
+	}
+
+	/**
+	 * Remove tags from a lead.
+	 *
+	 * @param int          $lead_id Lead ID.
+	 * @param string|array $tags    Tags to remove.
+	 * @return bool
+	 */
+	public static function remove_tags( $lead_id, $tags ) {
+		$lead = self::get( $lead_id );
+		if ( ! $lead ) {
+			return false;
+		}
+		$remaining = array_values( array_diff( RLM_Helpers::decode_tags( $lead['tags'] ), RLM_Helpers::normalize_tags( $tags ) ) );
+		$res       = self::update( $lead_id, array( 'tags' => $remaining ) );
+		return ! is_wp_error( $res );
+	}
+
+	/**
+	 * All tags in use with lead counts (tag => count), most used first.
+	 *
+	 * @return array<string,int>
+	 */
+	public static function all_tags() {
+		global $wpdb;
+		$table = RLM_DB::table( 'leads' );
+		$rows  = $wpdb->get_col( "SELECT tags FROM {$table} WHERE tags IS NOT NULL AND tags != ''" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$count = array();
+		foreach ( (array) $rows as $stored ) {
+			foreach ( RLM_Helpers::decode_tags( $stored ) as $tag ) {
+				$count[ $tag ] = isset( $count[ $tag ] ) ? $count[ $tag ] + 1 : 1;
+			}
+		}
+		arsort( $count );
+		return $count;
 	}
 
 	/**
@@ -295,7 +439,7 @@ class RLM_Leads {
 	 * @return string[]
 	 */
 	private static function get_column_formats( $data ) {
-		$int_cols = array( 'opt_out', 'assigned_to' );
+		$int_cols = array( 'opt_out', 'assigned_to', 'score' );
 		$formats  = array();
 		foreach ( $data as $key => $val ) {
 			if ( in_array( $key, $int_cols, true ) ) {
@@ -328,6 +472,11 @@ class RLM_Leads {
 			'exclude_blocked' => false,
 			'require_email'   => false,
 			'assigned_to'     => 0,
+			'tag'             => '',
+			'min_score'       => '',
+			'source'          => '',
+			'created_from'    => '',
+			'created_to'      => '',
 			'followup_filter' => '',
 			'orderby'         => 'created_at',
 			'order'           => 'DESC',
@@ -398,6 +547,35 @@ class RLM_Leads {
 			$params[] = absint( $args['assigned_to'] );
 		}
 
+		if ( '' !== trim( (string) $args['tag'] ) ) {
+			$tag_list = RLM_Helpers::normalize_tags( $args['tag'] );
+			if ( ! empty( $tag_list ) ) {
+				$where[]  = 'tags LIKE %s';
+				$params[] = '%,' . $wpdb->esc_like( $tag_list[0] ) . ',%';
+			}
+		}
+
+		if ( '' !== (string) $args['min_score'] && null !== $args['min_score'] ) {
+			$where[]  = 'score >= %d';
+			$params[] = absint( $args['min_score'] );
+		}
+
+		if ( '' !== trim( (string) $args['source'] ) ) {
+			$where[]  = 'source = %s';
+			$params[] = sanitize_text_field( $args['source'] );
+		}
+
+		$created_from = RLM_Helpers::sanitize_date( $args['created_from'] );
+		if ( '' !== $created_from ) {
+			$where[]  = 'created_at >= %s';
+			$params[] = $created_from . ' 00:00:00';
+		}
+		$created_to = RLM_Helpers::sanitize_date( $args['created_to'] );
+		if ( '' !== $created_to ) {
+			$where[]  = 'created_at <= %s';
+			$params[] = $created_to . ' 23:59:59';
+		}
+
 		$today = RLM_Helpers::today();
 		if ( 'due' === $args['followup_filter'] ) {
 			$where[]  = "next_followup IS NOT NULL AND next_followup <= %s AND status NOT IN ('client', 'excluded', 'opted_out')";
@@ -428,6 +606,8 @@ class RLM_Leads {
 			'status'        => 'status',
 			'last_contact'  => 'last_contact',
 			'next_followup' => 'next_followup',
+			'score'         => 'score',
+			'source'        => 'source',
 			'created_at'    => 'created_at',
 			'updated_at'    => 'updated_at',
 		);
@@ -516,7 +696,13 @@ class RLM_Leads {
 			array( '%d', '%d', '%s', '%s', '%s' )
 		);
 
-		return $ok ? (int) $wpdb->insert_id : false;
+		$new_activity_id = $ok ? (int) $wpdb->insert_id : false;
+
+		if ( $ok && absint( $lead_id ) > 0 ) {
+			RLM_Scoring::recalculate( absint( $lead_id ) );
+		}
+
+		return $new_activity_id;
 	}
 
 	/**
@@ -543,9 +729,9 @@ class RLM_Leads {
 	/**
 	 * Apply bulk action on lead IDs.
 	 *
-	 * @param string $action Bulk action (change_status, assign, delete).
+	 * @param string $action Bulk action (change_status, assign, delete, add_tag, remove_tag, opt_out, opt_in, set_product, set_followup).
 	 * @param int[]  $ids    Lead IDs.
-	 * @param array  $params Additional params (status, assigned_to).
+	 * @param array  $params Additional params (status, assigned_to, tags, product, next_followup).
 	 * @return int Affected count.
 	 */
 	public static function bulk_action( $action, $ids, $params = array() ) {
@@ -564,6 +750,38 @@ class RLM_Leads {
 				}
 			} elseif ( 'assign' === $action && isset( $params['assigned_to'] ) ) {
 				$res = self::update( $id, array( 'assigned_to' => absint( $params['assigned_to'] ) ) );
+				if ( ! is_wp_error( $res ) ) {
+					$count++;
+				}
+			} elseif ( 'add_tag' === $action && ! empty( $params['tags'] ) ) {
+				if ( self::add_tags( $id, $params['tags'] ) ) {
+					$count++;
+				}
+			} elseif ( 'remove_tag' === $action && ! empty( $params['tags'] ) ) {
+				if ( self::remove_tags( $id, $params['tags'] ) ) {
+					$count++;
+				}
+			} elseif ( 'opt_out' === $action || 'opt_in' === $action ) {
+				$fields = array( 'opt_out' => 'opt_out' === $action ? 1 : 0 );
+				if ( 'opt_out' === $action ) {
+					$fields['status'] = 'opted_out';
+				} else {
+					$current = self::get( $id );
+					if ( $current && 'opted_out' === $current['status'] ) {
+						$fields['status'] = 'new';
+					}
+				}
+				$res = self::update( $id, $fields );
+				if ( ! is_wp_error( $res ) ) {
+					$count++;
+				}
+			} elseif ( 'set_product' === $action && isset( $params['product'] ) && '' !== trim( (string) $params['product'] ) ) {
+				$res = self::update( $id, array( 'product' => sanitize_text_field( $params['product'] ) ) );
+				if ( ! is_wp_error( $res ) ) {
+					$count++;
+				}
+			} elseif ( 'set_followup' === $action && ! empty( $params['next_followup'] ) ) {
+				$res = self::update( $id, array( 'next_followup' => $params['next_followup'] ) );
 				if ( ! is_wp_error( $res ) ) {
 					$count++;
 				}
@@ -601,7 +819,43 @@ class RLM_Leads {
 		// UTF-8 BOM so Microsoft Excel renders Bangla cleanly.
 		fwrite( $out, "\xEF\xBB\xBF" );
 
-		$headers = array(
+		$table   = self::export_table( $leads );
+		$headers = $table['headers'];
+		fputcsv( $out, $headers );
+
+		foreach ( $table['rows'] as $row ) {
+			fputcsv( $out, $row );
+		}
+
+		fclose( $out );
+	}
+
+	/**
+	 * Export dispatcher: stream leads as csv or xlsx.
+	 *
+	 * @param array  $filters Filter arguments matching query().
+	 * @param string $format  'csv' or 'xlsx'.
+	 */
+	public static function export( $filters = array(), $format = 'csv' ) {
+		if ( 'xlsx' === $format && class_exists( 'RLM_Exchange' ) && RLM_Exchange::xlsx_supported() ) {
+			$filters['no_limit'] = true;
+			$result              = self::query( $filters );
+			$table               = self::export_table( $result['items'], false );
+			RLM_Exchange::stream_xlsx( 'royal-leads-' . gmdate( 'Y-m-d-His' ) . '.xlsx', $table['headers'], $table['rows'] );
+			return;
+		}
+		self::export_csv( $filters );
+	}
+
+	/**
+	 * Build the export header row and data rows for a set of leads.
+	 *
+	 * @param array[] $leads    Lead rows.
+	 * @param bool    $csv_safe Whether to neutralize spreadsheet formula injection in cells.
+	 * @return array{headers:string[],rows:array[]}
+	 */
+	public static function export_table( $leads, $csv_safe = true ) {
+		$columns = array(
 			'id',
 			'name',
 			'type',
@@ -620,19 +874,38 @@ class RLM_Leads {
 			'last_contact',
 			'next_followup',
 			'notes',
+			'tags',
+			'score',
 			'created_at',
 		);
-		fputcsv( $out, $headers );
-
-		foreach ( $leads as $lead ) {
-			$row = array();
-			foreach ( $headers as $col ) {
-				$row[] = RLM_Helpers::csv_safe_cell( isset( $lead[ $col ] ) ? $lead[ $col ] : '' );
-			}
-			fputcsv( $out, $row );
+		$custom  = RLM_Settings::get_custom_fields();
+		$headers = $columns;
+		foreach ( $custom as $key => $label ) {
+			$headers[] = 'cf_' . $key;
 		}
 
-		fclose( $out );
+		$rows = array();
+		foreach ( $leads as $lead ) {
+			$row = array();
+			foreach ( $columns as $col ) {
+				$value = isset( $lead[ $col ] ) ? $lead[ $col ] : '';
+				if ( 'tags' === $col ) {
+					$value = implode( ', ', RLM_Helpers::decode_tags( $value ) );
+				}
+				$row[] = $csv_safe ? RLM_Helpers::csv_safe_cell( $value ) : (string) $value;
+			}
+			$cf = self::get_custom_fields_of( $lead );
+			foreach ( $custom as $key => $label ) {
+				$value = isset( $cf[ $key ] ) ? $cf[ $key ] : '';
+				$row[] = $csv_safe ? RLM_Helpers::csv_safe_cell( $value ) : (string) $value;
+			}
+			$rows[] = $row;
+		}
+
+		return array(
+			'headers' => $headers,
+			'rows'    => $rows,
+		);
 	}
 
 	/**
@@ -642,21 +915,23 @@ class RLM_Leads {
 	 * @return array{headers:string[],rows:array[]}
 	 */
 	public static function parse_csv_content( $csv_content ) {
-		// Remove UTF-8 BOM if present.
+		$max_rows = 10000;
 		$csv_content = preg_replace( '/^\xEF\xBB\xBF/', '', (string) $csv_content );
 
 		$stream = fopen( 'php://temp', 'r+' );
 		if ( false === $stream ) {
 			return array(
-				'headers' => array(),
-				'rows'    => array(),
+				'headers'   => array(),
+				'rows'      => array(),
+				'truncated' => false,
 			);
 		}
 		fwrite( $stream, $csv_content );
 		rewind( $stream );
 
-		$headers = array();
-		$rows    = array();
+		$headers   = array();
+		$rows      = array();
+		$truncated = false;
 
 		while ( false !== ( $data = fgetcsv( $stream, 0, ',' ) ) ) {
 			// Skip completely empty rows.
@@ -677,6 +952,10 @@ class RLM_Leads {
 					$data
 				);
 			} else {
+				if ( count( $rows ) >= $max_rows ) {
+					$truncated = true;
+					break;
+				}
 				$rows[] = $data;
 			}
 		}
@@ -684,8 +963,9 @@ class RLM_Leads {
 		fclose( $stream );
 
 		return array(
-			'headers' => $headers,
-			'rows'    => $rows,
+			'headers'   => $headers,
+			'rows'      => $rows,
+			'truncated' => $truncated,
 		);
 	}
 
@@ -766,9 +1046,19 @@ class RLM_Leads {
 				}
 
 				// Update mode: only overwrite fields that were mapped and non-empty.
-				$update_payload = array();
+				// Never downgrade opt_out or protected statuses (opted_out / excluded) via import.
+				$update_payload   = array();
+				$existing_opt_out = ! empty( $existing['opt_out'] );
+				$existing_status  = isset( $existing['status'] ) ? (string) $existing['status'] : '';
+
 				foreach ( $lead_data as $k => $v ) {
 					if ( 'phone' === $k ) {
+						continue;
+					}
+					if ( 'opt_out' === $k && $existing_opt_out && empty( $v ) ) {
+						continue;
+					}
+					if ( 'status' === $k && ( $existing_opt_out || in_array( $existing_status, array( 'opted_out', 'excluded' ), true ) ) ) {
 						continue;
 					}
 					if ( '' !== $v ) {
@@ -823,13 +1113,13 @@ class RLM_Leads {
 			return new WP_Error( 'invalid_url', __( 'Please enter a valid HTTPS Google Sheets CSV URL.', 'royal-lead-manager' ) );
 		}
 
-		$host = wp_parse_url( $url, PHP_URL_HOST );
-		if ( ! $host || ( false === stripos( $host, 'google.com' ) && false === stripos( $host, 'googleusercontent.com' ) ) ) {
-			return new WP_Error( 'invalid_host', __( 'URL must be a published Google Sheets link (docs.google.com).', 'royal-lead-manager' ) );
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		if ( '' === $host || ( 'docs.google.com' !== $host && ! preg_match( '/\.googleusercontent\.com$/', $host ) ) ) {
+			return new WP_Error( 'invalid_host', __( 'URL must be a published Google Sheets link (docs.google.com or *.googleusercontent.com).', 'royal-lead-manager' ) );
 		}
 
 		// Convert standard view URL with gid/id to export CSV format if user pasted a regular sheet link.
-		if ( false !== strpos( $url, 'docs.google.com/spreadsheets/d/' ) && false === strpos( $url, 'output=csv' ) && false === strpos( $url, 'format=csv' ) ) {
+		if ( 'docs.google.com' === $host && false !== strpos( $url, '/spreadsheets/d/' ) && false === strpos( $url, 'output=csv' ) && false === strpos( $url, 'format=csv' ) ) {
 			if ( preg_match( '#/spreadsheets/d/([a-zA-Z0-9\-_]+)#', $url, $m ) ) {
 				$gid = '0';
 				if ( preg_match( '/[?#&]gid=(\d+)/', $url, $gm ) ) {
@@ -839,12 +1129,14 @@ class RLM_Leads {
 			}
 		}
 
-		$response = wp_remote_get(
+		$max_bytes = 5 * 1024 * 1024;
+		$response  = wp_safe_remote_get(
 			$url,
 			array(
-				'timeout'     => 20,
-				'redirection' => 5,
-				'sslverify'   => true,
+				'timeout'             => 20,
+				'redirection'         => 3,
+				'sslverify'           => true,
+				'limit_response_size' => $max_bytes,
 			)
 		);
 
@@ -902,6 +1194,28 @@ class RLM_Leads {
 		$by_product   = array();
 		foreach ( (array) $product_rows as $r ) {
 			$by_product[ $r['product'] ] = (int) $r['cnt'];
+		}
+
+		$source_rows = $wpdb->get_results(
+			"SELECT IF(source = '', 'Unspecified', source) AS src,
+			        COUNT(*) AS total_cnt,
+			        SUM(CASE WHEN status = 'client' THEN 1 ELSE 0 END) AS won_cnt
+			 FROM {$leads}
+			 GROUP BY src
+			 ORDER BY total_cnt DESC
+			 LIMIT 10", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		$by_source   = array();
+		foreach ( (array) $source_rows as $r ) {
+			$t = (int) $r['total_cnt'];
+			$w = (int) $r['won_cnt'];
+			$by_source[] = array(
+				'source' => $r['src'],
+				'total'  => $t,
+				'won'    => $w,
+				'rate'   => $t > 0 ? round( ( $w / $t ) * 100, 1 ) : 0,
+			);
 		}
 
 		$wa_rows     = $wpdb->get_results( "SELECT whatsapp_status, COUNT(*) AS cnt FROM {$leads} GROUP BY whatsapp_status", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -971,6 +1285,7 @@ class RLM_Leads {
 			'by_status'           => $by_status,
 			'by_type'             => $by_type,
 			'by_product'          => $by_product,
+			'by_source'           => $by_source,
 			'activity_30d'        => $activity_30d,
 		);
 	}

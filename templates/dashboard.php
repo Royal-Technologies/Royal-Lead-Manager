@@ -97,6 +97,26 @@ foreach ( $chart_data as $pt ) {
 }
 ?>
 
+$show_onboarding = ( (int) $stats['total'] === 0 && ! get_user_meta( get_current_user_id(), 'rlm_onboarding_dismissed', true ) );
+?>
+
+<?php if ( $show_onboarding ) : ?>
+	<section class="rlm-card" id="rlm-onboarding-card" style="background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border-color:#bfdbfe;">
+		<div class="rlm-card-header">
+			<div>
+				<h2><?php esc_html_e( 'Welcome to Royal Lead Manager!', 'royal-lead-manager' ); ?></h2>
+				<p class="rlm-muted"><?php esc_html_e( 'Get started in 3 quick steps:', 'royal-lead-manager' ); ?></p>
+			</div>
+			<button type="button" class="rlm-btn rlm-btn-ghost rlm-btn-sm rlm-js-dismiss-onboarding"><?php esc_html_e( 'Dismiss', 'royal-lead-manager' ); ?></button>
+		</div>
+		<div style="display:flex;gap:12px;flex-wrap:wrap;">
+			<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'import' ) ); ?>" class="rlm-btn rlm-btn-primary"><?php esc_html_e( '1. Import CSV / Google Sheet', 'royal-lead-manager' ); ?></a>
+			<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'settings' ) . '#integrations' ); ?>" class="rlm-btn rlm-btn-outline"><?php esc_html_e( '2. Connect Rafin Forms / CF7', 'royal-lead-manager' ); ?></a>
+			<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'templates' ) ); ?>" class="rlm-btn rlm-btn-secondary"><?php esc_html_e( '3. Review Templates', 'royal-lead-manager' ); ?></a>
+		</div>
+	</section>
+<?php endif; ?>
+
 <div class="rlm-kpi-grid">
 	<?php foreach ( $kpis as $kpi ) : ?>
 		<a href="<?php echo esc_url( $kpi['url'] ); ?>" class="rlm-kpi-card rlm-tone-<?php echo esc_attr( $kpi['tone'] ); ?>">
@@ -287,3 +307,33 @@ foreach ( $chart_data as $pt ) {
 		<?php endif; ?>
 	</section>
 </div>
+
+<?php if ( ! empty( $stats['by_source'] ) ) : ?>
+	<section class="rlm-card">
+		<div class="rlm-card-header">
+			<h2><?php esc_html_e( 'Source Conversion Report', 'royal-lead-manager' ); ?></h2>
+		</div>
+		<div class="rlm-table-wrap">
+			<table class="widefat striped" style="border:1px solid #e2e8f0;">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'Source', 'royal-lead-manager' ); ?></th>
+						<th><?php esc_html_e( 'Total Leads', 'royal-lead-manager' ); ?></th>
+						<th><?php esc_html_e( 'Clients Won', 'royal-lead-manager' ); ?></th>
+						<th><?php esc_html_e( 'Conversion Rate', 'royal-lead-manager' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ( $stats['by_source'] as $sr ) : ?>
+						<tr>
+							<td><strong><?php echo esc_html( $sr['source'] ); ?></strong></td>
+							<td><?php echo esc_html( (string) $sr['total'] ); ?></td>
+							<td><?php echo esc_html( (string) $sr['won'] ); ?></td>
+							<td><span class="rlm-badge <?php echo $sr['rate'] > 0 ? 'rlm-badge-success' : 'rlm-badge-neutral'; ?>"><?php echo esc_html( $sr['rate'] . '%' ); ?></span></td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+	</section>
+<?php endif; ?>

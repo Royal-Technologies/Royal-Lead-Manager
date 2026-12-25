@@ -382,6 +382,7 @@ class RLM_Campaigns {
 
 		if ( $lead_id > 0 ) {
 			$headers[] = 'List-Unsubscribe: <' . esc_url_raw( $unsub_url ) . '>';
+			$headers[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
 		}
 
 		$html_body  = '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1e293b;max-width:620px;margin:0 auto;">';
@@ -448,14 +449,23 @@ class RLM_Campaigns {
 
 	/**
 	 * Public unsubscribe request handler (?rlm_unsubscribe=TOKEN).
-	 * Marks lead opt_out=1 and status='opted_out', records campaign metric, shows confirmation page.
+	 * GET shows a confirmation page so email link scanners cannot accidentally opt out leads.
+	 * POST executes the opt-out (supports both the confirmation button and RFC 8058 One-Click).
 	 */
 	public static function maybe_handle_unsubscribe() {
-		if ( ! isset( $_GET['rlm_unsubscribe'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+		$token  = '';
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
+		if ( 'POST' === $method && isset( $_POST['rlm_unsubscribe'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$token = sanitize_text_field( wp_unslash( $_POST['rlm_unsubscribe'] ) );
+		} elseif ( isset( $_GET['rlm_unsubscribe'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$token = sanitize_text_field( wp_unslash( $_GET['rlm_unsubscribe'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		} else {
 			return;
 		}
 
-		$token   = sanitize_text_field( wp_unslash( $_GET['rlm_unsubscribe'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$payload = RLM_Helpers::verify_unsubscribe_token( $token );
 
 		if ( false === $payload ) {
@@ -476,6 +486,16 @@ class RLM_Campaigns {
 				__( 'Already Removed', 'royal-lead-manager' ),
 				__( 'Your contact record could not be found. You will not receive further emails.', 'royal-lead-manager' ),
 				200
+			);
+			exit;
+		}
+
+		if ( 'POST' !== $method ) {
+			self::render_unsubscribe_page(
+				__( 'Confirm Unsubscribe', 'royal-lead-manager' ),
+				__( 'Click the button below to confirm that you want to stop receiving future email updates from us.', 'royal-lead-manager' ),
+				200,
+				$token
 			);
 			exit;
 		}
@@ -524,11 +544,12 @@ class RLM_Campaigns {
 	/**
 	 * Render a clean standalone confirmation HTML page for unsubscribe links.
 	 *
-	 * @param string $title       Heading.
-	 * @param string $message     Body message.
-	 * @param int    $status_code HTTP status code.
+	 * @param string $title         Heading.
+	 * @param string $message       Body message.
+	 * @param int    $status_code   HTTP status code.
+	 * @param string $confirm_token When non-empty, renders a POST confirmation button.
 	 */
-	private static function render_unsubscribe_page( $title, $message, $status_code = 200 ) {
+	private static function render_unsubscribe_page( $title, $message, $status_code = 200, $confirm_token = '' ) {
 		status_header( $status_code );
 		nocache_headers();
 		$company = RLM_Settings::get( 'company_name', get_bloginfo( 'name' ) );
@@ -545,6 +566,8 @@ class RLM_Campaigns {
 				.badge{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:999px;background:#ecfdf5;color:#059669;font-size:24px;margin-bottom:16px;}
 				h1{font-size:22px;margin:0 0 12px;color:#0f172a;}
 				p{font-size:15px;line-height:1.6;color:#475569;margin:0 0 20px;}
+				.btn{display:inline-block;padding:11px 22px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-size:15px;font-weight:600;cursor:pointer;}
+				.btn:hover{background:#b91c1c;}
 				.footer{font-size:12px;color:#94a3b8;margin-top:24px;}
 			</style>
 		</head>
@@ -553,6 +576,12 @@ class RLM_Campaigns {
 				<div class="badge"><?php echo 200 === $status_code ? '&#10003;' : '&#33;'; ?></div>
 				<h1><?php echo esc_html( $title ); ?></h1>
 				<p><?php echo esc_html( $message ); ?></p>
+				<?php if ( '' !== $confirm_token ) : ?>
+					<form method="post" action="<?php echo esc_url( add_query_arg( 'rlm_unsubscribe', rawurlencode( $confirm_token ), home_url( '/' ) ) ); ?>">
+						<input type="hidden" name="rlm_unsubscribe" value="<?php echo esc_attr( $confirm_token ); ?>">
+						<button type="submit" class="btn"><?php esc_html_e( 'Confirm Unsubscribe', 'royal-lead-manager' ); ?></button>
+					</form>
+				<?php endif; ?>
 				<div class="footer"><?php echo esc_html( $company ); ?></div>
 			</div>
 		</body>
@@ -654,8 +683,8 @@ class RLM_Campaigns {
 				return array( 'ok' => false, 'error' => __( 'BDWebs SMS username or password is missing.', 'royal-lead-manager' ), 'response' => '' );
 			}
 			$endpoint = trim( (string) RLM_Settings::get( 'sms_api_url', '' ) );
-			if ( '' === $endpoint ) {
-				$endpoint = 'http://63.142.254.221/api/v1/campaigns/sendsms/plain';
+			if ( '' === $endpoint || ! preg_match( '/^https:\/\//i', $endpoint ) ) {
+				return array( 'ok' => false, 'error' => __( 'BDWebs SMS requires an HTTPS API endpoint URL configured in Settings.', 'royal-lead-manager' ), 'response' => '' );
 			}
 			$params = array(
 				'username' => $username,
@@ -669,20 +698,20 @@ class RLM_Campaigns {
 				$params['unicode'] = '1';
 				$params['coding']  = '2';
 			}
-			$response = wp_remote_post(
+			$response = wp_safe_remote_post(
 				$endpoint,
 				array(
 					'timeout'   => 25,
-					'sslverify' => false,
+					'sslverify' => true,
 					'headers'   => array( 'Content-Type' => 'application/x-www-form-urlencoded; charset=UTF-8' ),
 					'body'      => $params,
 				)
 			);
 			if ( is_wp_error( $response ) || 405 === (int) wp_remote_retrieve_response_code( $response ) ) {
 				$sep      = false !== strpos( $endpoint, '?' ) ? '&' : '?';
-				$response = wp_remote_get(
+				$response = wp_safe_remote_get(
 					$endpoint . $sep . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 ),
-					array( 'timeout' => 25, 'sslverify' => false )
+					array( 'timeout' => 25, 'sslverify' => true )
 				);
 			}
 			if ( is_wp_error( $response ) ) {
@@ -974,10 +1003,10 @@ class RLM_Campaigns {
 				return array( 'ok' => false, 'balance' => '', 'error' => __( 'BDWebs SMS username or password is missing.', 'royal-lead-manager' ) );
 			}
 			$bal_url = trim( (string) RLM_Settings::get( 'sms_balance_url', '' ) );
-			if ( '' === $bal_url ) {
-				$bal_url = 'http://63.142.254.221/balance';
+			if ( '' === $bal_url || ! preg_match( '/^https:\/\//i', $bal_url ) ) {
+				return array( 'ok' => false, 'balance' => '', 'error' => __( 'BDWebs SMS balance check requires an HTTPS URL configured in Settings.', 'royal-lead-manager' ) );
 			}
-			$response = wp_remote_get(
+			$response = wp_safe_remote_get(
 				add_query_arg(
 					array(
 						'username' => $username,
@@ -985,7 +1014,7 @@ class RLM_Campaigns {
 					),
 					$bal_url
 				),
-				array( 'timeout' => 20, 'sslverify' => false )
+				array( 'timeout' => 20, 'sslverify' => true )
 			);
 			if ( is_wp_error( $response ) ) {
 				return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message() );

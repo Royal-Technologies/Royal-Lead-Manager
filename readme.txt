@@ -4,7 +4,7 @@ Tags: leads, crm, whatsapp, email campaign, sms, bangladesh
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 26.12.24.2
+Stable tag: 26.12.25.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,20 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 * Modern responsive UI with local DataTables, local SweetAlert2, instant tab switching, and GitHub auto-updates.
 
 == Changelog ==
+
+= December 25, 2026 (26.12.25.2, 26.12.25.1, 26.12.25) =
+* Feature: Added lead tags, custom fields (up to 20), lead scoring (0-100 Hot/Warm/Cold), duplicate detection & merge, extended bulk actions, and drag-and-drop Kanban pipeline view.
+* Feature: Added native Excel (.xlsx) export, JSON backup & merge-restore, campaign Retry Failed with delivery progress bar, daily follow-up email digest, and WordPress dashboard widget.
+* Feature: Added auto lead capture integrations for Rafin Addons Pro Forms, Contact Form 7, WPForms, Elementor Pro Forms, WooCommerce orders, inbound REST webhook (/rlm/v1/webhook/form), and signed outbound webhooks with Test button.
+* Feature: Added GDPR Privacy Tools exporter/eraser, Audit Log tab, Source Conversion report, and dismissible onboarding guide.
+* Security: Added per-IP failed auth throttling, non-local HTTPS enforcement (rlm_api_require_https filter), and POST /rlm/v1/batch (legacy GET deprecated).
+* Security: Changed unsubscribe GET links to a POST confirmation page and added RFC 8058 List-Unsubscribe-Post one-click header.
+* Security: Sanitized remote Royal Hub team avatar color values to safe CSS color/gradient patterns.
+* Security: Hardened Google Sheets CSV import with strict host allowlist (docs.google.com / *.googleusercontent.com), wp_safe_remote_get(), and 5 MB response limit.
+* Security: Restricted Settings, API key management, SMS balance checks, and test emails to administrators (manage_options).
+* Security: Required HTTPS with TLS verification (sslverify = true) for BDWebs SMS send and balance endpoints.
+* Security: Prevented CSV import update mode from downgrading opt_out or protected statuses (opted_out / excluded).
+* Security: Validated updater download URLs against trusted HTTPS GitHub hosts and added CSV upload limits (5 MB / 10,000 rows).
 
 = 26.12.24.2 =
 * Improvement: Updated About page to use the centralized Royal Hub Showcase client with 24h caching, offline fallback, live stats (26+ plugins, 13+ Laravel suites), promo banner support, and updated brand hero layout.

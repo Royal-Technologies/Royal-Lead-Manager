@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Royal-Technologies/Royal-Lead-Manager"><img src="https://img.shields.io/badge/version-26.12.24-blue.svg" alt="Version"></a>
+  <a href="https://github.com/Royal-Technologies/Royal-Lead-Manager"><img src="https://img.shields.io/badge/version-26.12.25.1-blue.svg" alt="Version"></a>
   <img src="https://img.shields.io/badge/Price-100%25%20Free%20Forever-brightgreen.svg" alt="100% Free">
   <a href="https://www.gnu.org/licenses/gpl-2.0.html"><img src="https://img.shields.io/badge/license-GPL--2.0%2B-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/WordPress-6.0%2B-blue.svg" alt="WordPress">
@@ -193,6 +193,16 @@ All UI labels, messages, and notices are written in English and wrapped in gette
 ## Changelog
 
 *Multiple releases published on the same calendar day (e.g. `26.12.24`, `26.12.24.1`) are grouped together under one day.*
+
+### December 25, 2026 (`26.12.25.1`, `26.12.25`)
+- **Security:** Added per-IP failed auth throttling, non-local HTTPS enforcement (`rlm_api_require_https` filter), and `POST /rlm/v1/batch` (legacy `GET` deprecated).
+- **Security:** Changed unsubscribe `GET` links to a `POST` confirmation page and added RFC 8058 `List-Unsubscribe-Post` one-click header support.
+- **Security:** Sanitized remote Royal Hub team avatar color values to safe CSS color/gradient patterns.
+- **Security:** Hardened Google Sheets CSV import with strict host allowlist (`docs.google.com` / `*.googleusercontent.com`), `wp_safe_remote_get()`, and 5 MB response limit.
+- **Security:** Restricted Settings, API key management, SMS balance checks, and test emails to administrators (`manage_options`).
+- **Security:** Required HTTPS with TLS verification (`sslverify = true`) for BDWebs SMS send and balance endpoints.
+- **Security:** Prevented CSV import update mode from downgrading `opt_out` or protected statuses (`opted_out`, `excluded`).
+- **Security:** Validated updater download URLs against trusted HTTPS GitHub hosts and added CSV upload limits (5 MB / 10,000 rows).
 
 ### December 24, 2026 (`26.12.24`)
 - **Feature:** Initial public free release of Royal Lead Manager with full lead CRUD, BD phone normalization, duplicate detection, status pipeline, and activity timeline.
