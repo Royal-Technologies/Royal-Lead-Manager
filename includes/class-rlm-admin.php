@@ -30,6 +30,8 @@ class RLM_Admin {
 		add_action( 'wp_ajax_rlm_template_preview', array( __CLASS__, 'ajax_template_preview' ) );
 		add_action( 'wp_ajax_rlm_test_email', array( __CLASS__, 'ajax_test_email' ) );
 		add_action( 'wp_ajax_rlm_sms_balance', array( __CLASS__, 'ajax_sms_balance' ) );
+		add_action( 'wp_ajax_rlm_sms_gateway_save', array( __CLASS__, 'ajax_sms_gateway_save' ) );
+		add_action( 'wp_ajax_rlm_sms_gateway_delete', array( __CLASS__, 'ajax_sms_gateway_delete' ) );
 		add_action( 'wp_ajax_rlm_process_queue_now', array( __CLASS__, 'ajax_process_queue_now' ) );
 		add_action( 'wp_ajax_rlm_segment_count', array( __CLASS__, 'ajax_segment_count' ) );
 		add_action( 'wp_ajax_rlm_campaign_status', array( __CLASS__, 'ajax_campaign_status' ) );
@@ -175,7 +177,7 @@ class RLM_Admin {
 				'nonce'        => wp_create_nonce( 'rlm_ajax_nonce' ),
 				'company'      => RLM_Settings::get( 'company_name', 'Royal Technologies' ),
 				'senderName'   => RLM_Settings::get( 'sender_name', 'Team' ),
-				'smsPrice'     => (string) RLM_Settings::get( 'sms_price', '' ),
+				'smsPrice'     => (string) RLM_Settings::get_effective_sms_price(),
 				'flash'        => $flash,
 				'sampleLead'   => RLM_Templates::sample_lead(),
 				'leadTypes'    => RLM_Settings::get_lead_types(),
@@ -742,11 +744,91 @@ class RLM_Admin {
 	 */
 	public static function ajax_sms_balance() {
 		self::verify_ajax( true );
-		$res = RLM_Campaigns::check_sms_balance();
+		$gateway_id = isset( $_POST['gateway_id'] ) ? sanitize_key( wp_unslash( $_POST['gateway_id'] ) ) : '';
+		$res        = RLM_Campaigns::check_sms_balance( $gateway_id );
 		if ( empty( $res['ok'] ) ) {
 			wp_send_json_error( array( 'message' => $res['error'] ), 400 );
 		}
-		wp_send_json_success( array( 'balance' => $res['balance'] ) );
+		wp_send_json_success(
+			array(
+				'balance'    => $res['balance'],
+				'gateway_id' => isset( $res['gateway_id'] ) ? $res['gateway_id'] : $gateway_id,
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Create or update an SMS gateway profile.
+	 */
+	public static function ajax_sms_gateway_save() {
+		self::verify_ajax( true );
+
+		$raw = array(
+			'id'               => isset( $_POST['id'] ) ? sanitize_key( wp_unslash( $_POST['id'] ) ) : '',
+			'name'             => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+			'provider'         => isset( $_POST['provider'] ) ? sanitize_key( wp_unslash( $_POST['provider'] ) ) : 'generic',
+			'priority'         => isset( $_POST['priority'] ) ? absint( $_POST['priority'] ) : 1,
+			'status'           => ! empty( $_POST['status'] ) ? 1 : 0,
+			'username'         => isset( $_POST['username'] ) ? sanitize_text_field( wp_unslash( $_POST['username'] ) ) : '',
+			'api_key'          => isset( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : '',
+			'api_key_clear'    => ! empty( $_POST['api_key_clear'] ) ? 1 : 0,
+			'sender_id'        => isset( $_POST['sender_id'] ) ? sanitize_text_field( wp_unslash( $_POST['sender_id'] ) ) : '',
+			'transaction_type' => isset( $_POST['transaction_type'] ) ? sanitize_text_field( wp_unslash( $_POST['transaction_type'] ) ) : 'T',
+			'price'            => isset( $_POST['price'] ) ? sanitize_text_field( wp_unslash( $_POST['price'] ) ) : '',
+			'api_url'          => isset( $_POST['api_url'] ) ? esc_url_raw( trim( wp_unslash( $_POST['api_url'] ) ) ) : '',
+			'balance_url'      => isset( $_POST['balance_url'] ) ? esc_url_raw( trim( wp_unslash( $_POST['balance_url'] ) ) ) : '',
+			'api_method'       => isset( $_POST['api_method'] ) ? sanitize_text_field( wp_unslash( $_POST['api_method'] ) ) : 'POST',
+			'body_format'      => isset( $_POST['body_format'] ) ? sanitize_text_field( wp_unslash( $_POST['body_format'] ) ) : 'form',
+			'param_api_key'    => isset( $_POST['param_api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['param_api_key'] ) ) : 'api_key',
+			'param_sender_id'  => isset( $_POST['param_sender_id'] ) ? sanitize_text_field( wp_unslash( $_POST['param_sender_id'] ) ) : 'senderid',
+			'param_to'         => isset( $_POST['param_to'] ) ? sanitize_text_field( wp_unslash( $_POST['param_to'] ) ) : 'number',
+			'param_message'    => isset( $_POST['param_message'] ) ? sanitize_text_field( wp_unslash( $_POST['param_message'] ) ) : 'message',
+			'extra_params'     => isset( $_POST['extra_params'] ) ? sanitize_textarea_field( wp_unslash( $_POST['extra_params'] ) ) : '',
+		);
+
+		$is_new = '' === $raw['id'];
+		$saved  = RLM_Settings::save_sms_gateway( $raw );
+		$list   = array_map( array( 'RLM_Settings', 'format_sms_gateway_for_ui' ), RLM_Settings::get_sms_gateways( false ) );
+
+		RLM_DB::log_activity(
+			0,
+			'audit',
+			sprintf(
+				/* translators: 1: action (added/updated), 2: gateway name */
+				__( 'SMS gateway %1$s: %2$s', 'royal-lead-manager' ),
+				$is_new ? __( 'added', 'royal-lead-manager' ) : __( 'updated', 'royal-lead-manager' ),
+				$saved['name']
+			)
+		);
+
+		wp_send_json_success(
+			array(
+				'message'  => $is_new ? __( 'SMS gateway added.', 'royal-lead-manager' ) : __( 'SMS gateway updated.', 'royal-lead-manager' ),
+				'gateway'  => RLM_Settings::format_sms_gateway_for_ui( $saved ),
+				'gateways' => $list,
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Delete an SMS gateway profile.
+	 */
+	public static function ajax_sms_gateway_delete() {
+		self::verify_ajax( true );
+		$id = isset( $_POST['id'] ) ? sanitize_key( wp_unslash( $_POST['id'] ) ) : '';
+		if ( '' === $id || ! RLM_Settings::delete_sms_gateway( $id ) ) {
+			wp_send_json_error( array( 'message' => __( 'SMS gateway not found.', 'royal-lead-manager' ) ), 404 );
+		}
+
+		$list = array_map( array( 'RLM_Settings', 'format_sms_gateway_for_ui' ), RLM_Settings::get_sms_gateways( false ) );
+		RLM_DB::log_activity( 0, 'audit', __( 'SMS gateway deleted.', 'royal-lead-manager' ) );
+
+		wp_send_json_success(
+			array(
+				'message'  => __( 'SMS gateway deleted.', 'royal-lead-manager' ),
+				'gateways' => $list,
+			)
+		);
 	}
 
 	/**
@@ -789,7 +871,7 @@ class RLM_Admin {
 					$total_parts += $meta['parts'];
 				}
 			}
-			$price                      = (float) RLM_Settings::get( 'sms_price', 0 );
+			$price                      = RLM_Settings::get_effective_sms_price();
 			$response['total_parts']    = $total_parts;
 			$response['estimated_cost'] = $price > 0 ? round( $total_parts * $price, 2 ) : 0;
 		}

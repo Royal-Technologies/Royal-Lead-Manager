@@ -60,6 +60,7 @@ class RLM_Settings {
 			'sms_balance_url'           => '',
 			'sms_body_format'           => 'form',
 			'sms_price'                 => '',
+			'sms_gateways'              => array(),
 			'api_key_hash'              => '',
 			'api_key_prefix'            => '',
 			'api_rate_limit'            => 60,
@@ -226,10 +227,415 @@ class RLM_Settings {
 			$updated['sms_price'] = '' === $price ? '' : number_format( max( 0, (float) $price ), 4, '.', '' );
 		}
 
+		// Always preserve multi-gateway list when saving main settings form.
+		$updated['sms_gateways'] = isset( $current['sms_gateways'] ) && is_array( $current['sms_gateways'] ) ? $current['sms_gateways'] : array();
+
 		$updated['api_rate_limit'] = isset( $raw['api_rate_limit'] ) ? max( 5, min( 1000, absint( $raw['api_rate_limit'] ) ) ) : $current['api_rate_limit'];
 
 		update_option( self::OPTION_KEY, $updated, false );
 		return $updated;
+	}
+
+	/**
+	 * Supported SMS gateway provider slugs and labels.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function sms_providers() {
+		return array(
+			'generic'  => __( 'Generic HTTP API (Custom URL & Param Mapping)', 'royal-lead-manager' ),
+			'alpha'    => __( 'Alpha SMS (sms.net.bd)', 'royal-lead-manager' ),
+			'mimsms'   => __( 'MimSMS (api.mimsms.com)', 'royal-lead-manager' ),
+			'bdwebs'   => __( 'BDWebs SMS (bdwebs.com — Auto Bangla Unicode)', 'royal-lead-manager' ),
+			'greenweb' => __( 'GreenWeb SMS (greenweb.com.bd)', 'royal-lead-manager' ),
+			'smsq'     => __( 'SMSQ (smsq.com.bd)', 'royal-lead-manager' ),
+		);
+	}
+
+	/**
+	 * Short display name for a provider slug.
+	 *
+	 * @param string $provider Provider slug.
+	 * @return string
+	 */
+	public static function sms_provider_short_label( $provider ) {
+		$map = array(
+			'generic'  => __( 'Generic HTTP API', 'royal-lead-manager' ),
+			'alpha'    => __( 'Alpha Net SMS', 'royal-lead-manager' ),
+			'mimsms'   => __( 'MimSMS', 'royal-lead-manager' ),
+			'bdwebs'   => __( 'BDWebs SMS', 'royal-lead-manager' ),
+			'greenweb' => __( 'GreenWeb SMS', 'royal-lead-manager' ),
+			'smsq'     => __( 'SMSQ', 'royal-lead-manager' ),
+		);
+		$provider = sanitize_key( (string) $provider );
+		return isset( $map[ $provider ] ) ? $map[ $provider ] : __( 'Generic HTTP API', 'royal-lead-manager' );
+	}
+
+	/**
+	 * Build a normalized SMS gateway array from raw data.
+	 *
+	 * @param array $raw      Raw gateway fields.
+	 * @param array $existing Existing gateway fields (for preserving API key).
+	 * @return array
+	 */
+	private static function normalize_sms_gateway( $raw, $existing = array() ) {
+		$allowed_providers = array_keys( self::sms_providers() );
+		$provider          = isset( $raw['provider'] ) ? sanitize_key( (string) $raw['provider'] ) : ( isset( $existing['provider'] ) ? $existing['provider'] : 'generic' );
+		if ( ! in_array( $provider, $allowed_providers, true ) ) {
+			$provider = 'generic';
+		}
+
+		$name = isset( $raw['name'] ) ? sanitize_text_field( (string) $raw['name'] ) : ( isset( $existing['name'] ) ? (string) $existing['name'] : '' );
+		if ( '' === $name ) {
+			$name = self::sms_provider_short_label( $provider );
+		}
+
+		$tx_type = isset( $raw['transaction_type'] ) ? strtoupper( sanitize_text_field( (string) $raw['transaction_type'] ) ) : ( isset( $existing['transaction_type'] ) ? (string) $existing['transaction_type'] : 'T' );
+		if ( ! in_array( $tx_type, array( 'T', 'D', 'P' ), true ) ) {
+			$tx_type = 'T';
+		}
+
+		$api_key = isset( $existing['api_key'] ) ? (string) $existing['api_key'] : '';
+		if ( ! empty( $raw['api_key_clear'] ) ) {
+			$api_key = '';
+		} elseif ( isset( $raw['api_key'] ) && '' !== trim( (string) $raw['api_key'] ) ) {
+			$api_key = sanitize_text_field( (string) $raw['api_key'] );
+		}
+
+		$price_raw = isset( $raw['price'] ) ? trim( (string) $raw['price'] ) : ( isset( $existing['price'] ) ? (string) $existing['price'] : '' );
+		$price     = '' === $price_raw ? '' : number_format( max( 0, (float) $price_raw ), 4, '.', '' );
+
+		$id = isset( $existing['id'] ) && '' !== (string) $existing['id']
+			? sanitize_key( (string) $existing['id'] )
+			: 'gw_' . substr( md5( uniqid( '', true ) ), 0, 10 );
+
+		$created_at = isset( $existing['created_at'] ) && '' !== (string) $existing['created_at']
+			? (string) $existing['created_at']
+			: ( isset( $raw['created_at'] ) && '' !== (string) $raw['created_at'] ? sanitize_text_field( (string) $raw['created_at'] ) : current_time( 'mysql' ) );
+
+		$last_balance = isset( $raw['last_balance'] )
+			? sanitize_text_field( (string) $raw['last_balance'] )
+			: ( isset( $existing['last_balance'] ) ? (string) $existing['last_balance'] : '' );
+
+		return array(
+			'id'               => $id,
+			'name'             => $name,
+			'provider'         => $provider,
+			'priority'         => max( 1, min( 999, isset( $raw['priority'] ) ? absint( $raw['priority'] ) : ( isset( $existing['priority'] ) ? absint( $existing['priority'] ) : 1 ) ) ),
+			'status'           => isset( $raw['status'] ) ? ( ! empty( $raw['status'] ) ? 1 : 0 ) : ( isset( $existing['status'] ) ? ( ! empty( $existing['status'] ) ? 1 : 0 ) : 1 ),
+			'username'         => isset( $raw['username'] ) ? sanitize_text_field( (string) $raw['username'] ) : ( isset( $existing['username'] ) ? (string) $existing['username'] : '' ),
+			'api_key'          => $api_key,
+			'sender_id'        => isset( $raw['sender_id'] ) ? sanitize_text_field( (string) $raw['sender_id'] ) : ( isset( $existing['sender_id'] ) ? (string) $existing['sender_id'] : '' ),
+			'transaction_type' => $tx_type,
+			'price'            => $price,
+			'api_url'          => isset( $raw['api_url'] ) ? esc_url_raw( trim( (string) $raw['api_url'] ) ) : ( isset( $existing['api_url'] ) ? (string) $existing['api_url'] : '' ),
+			'balance_url'      => isset( $raw['balance_url'] ) ? esc_url_raw( trim( (string) $raw['balance_url'] ) ) : ( isset( $existing['balance_url'] ) ? (string) $existing['balance_url'] : '' ),
+			'api_method'       => isset( $raw['api_method'] ) ? ( 'GET' === strtoupper( (string) $raw['api_method'] ) ? 'GET' : 'POST' ) : ( isset( $existing['api_method'] ) ? (string) $existing['api_method'] : 'POST' ),
+			'body_format'      => isset( $raw['body_format'] ) ? ( 'json' === strtolower( (string) $raw['body_format'] ) ? 'json' : 'form' ) : ( isset( $existing['body_format'] ) ? (string) $existing['body_format'] : 'form' ),
+			'param_api_key'    => isset( $raw['param_api_key'] ) ? sanitize_text_field( (string) $raw['param_api_key'] ) : ( isset( $existing['param_api_key'] ) ? (string) $existing['param_api_key'] : 'api_key' ),
+			'param_sender_id'  => isset( $raw['param_sender_id'] ) ? sanitize_text_field( (string) $raw['param_sender_id'] ) : ( isset( $existing['param_sender_id'] ) ? (string) $existing['param_sender_id'] : 'senderid' ),
+			'param_to'         => isset( $raw['param_to'] ) ? sanitize_text_field( (string) $raw['param_to'] ) : ( isset( $existing['param_to'] ) ? (string) $existing['param_to'] : 'number' ),
+			'param_message'    => isset( $raw['param_message'] ) ? sanitize_text_field( (string) $raw['param_message'] ) : ( isset( $existing['param_message'] ) ? (string) $existing['param_message'] : 'message' ),
+			'extra_params'     => isset( $raw['extra_params'] ) ? sanitize_textarea_field( (string) $raw['extra_params'] ) : ( isset( $existing['extra_params'] ) ? (string) $existing['extra_params'] : '' ),
+			'last_balance'     => $last_balance,
+			'created_at'       => $created_at,
+		);
+	}
+
+	/**
+	 * Build a legacy SMS gateway entry from flat sms_* settings when migrating.
+	 *
+	 * @param array $settings Full settings array.
+	 * @return array|null
+	 */
+	private static function legacy_sms_gateway( $settings ) {
+		$has_legacy = ( '' !== trim( (string) ( isset( $settings['sms_api_key'] ) ? $settings['sms_api_key'] : '' ) ) )
+			|| ( '' !== trim( (string) ( isset( $settings['sms_api_url'] ) ? $settings['sms_api_url'] : '' ) ) )
+			|| ( '' !== trim( (string) ( isset( $settings['sms_username'] ) ? $settings['sms_username'] : '' ) ) );
+
+		if ( ! $has_legacy ) {
+			return null;
+		}
+
+		$provider = isset( $settings['sms_provider'] ) ? sanitize_key( (string) $settings['sms_provider'] ) : 'generic';
+
+		return self::normalize_sms_gateway(
+			array(
+				'name'             => self::sms_provider_short_label( $provider ),
+				'provider'         => $provider,
+				'priority'         => 1,
+				'status'           => 1,
+				'username'         => isset( $settings['sms_username'] ) ? $settings['sms_username'] : '',
+				'api_key'          => isset( $settings['sms_api_key'] ) ? $settings['sms_api_key'] : '',
+				'sender_id'        => isset( $settings['sms_sender_id'] ) ? $settings['sms_sender_id'] : '',
+				'transaction_type' => isset( $settings['sms_transaction_type'] ) ? $settings['sms_transaction_type'] : 'T',
+				'price'            => isset( $settings['sms_price'] ) ? $settings['sms_price'] : '',
+				'api_url'          => isset( $settings['sms_api_url'] ) ? $settings['sms_api_url'] : '',
+				'balance_url'      => isset( $settings['sms_balance_url'] ) ? $settings['sms_balance_url'] : '',
+				'api_method'       => isset( $settings['sms_api_method'] ) ? $settings['sms_api_method'] : 'POST',
+				'body_format'      => isset( $settings['sms_body_format'] ) ? $settings['sms_body_format'] : 'form',
+				'param_api_key'    => isset( $settings['sms_param_api_key'] ) ? $settings['sms_param_api_key'] : 'api_key',
+				'param_sender_id'  => isset( $settings['sms_param_sender_id'] ) ? $settings['sms_param_sender_id'] : 'senderid',
+				'param_to'         => isset( $settings['sms_param_to'] ) ? $settings['sms_param_to'] : 'number',
+				'param_message'    => isset( $settings['sms_param_message'] ) ? $settings['sms_param_message'] : 'message',
+				'extra_params'     => isset( $settings['sms_extra_params'] ) ? $settings['sms_extra_params'] : '',
+			),
+			array(
+				'id' => 'gw_legacy',
+			)
+		);
+	}
+
+	/**
+	 * Retrieve all configured SMS gateways sorted by priority ascending.
+	 * Auto-includes legacy flat SMS config if no multi-gateway entries exist yet.
+	 *
+	 * @param bool $active_only Return only active gateways.
+	 * @return array[]
+	 */
+	public static function get_sms_gateways( $active_only = false ) {
+		$all      = self::get_all();
+		$gateways = isset( $all['sms_gateways'] ) && is_array( $all['sms_gateways'] ) ? $all['sms_gateways'] : array();
+
+		if ( empty( $gateways ) ) {
+			$legacy = self::legacy_sms_gateway( $all );
+			if ( null !== $legacy ) {
+				$gateways = array( $legacy );
+			}
+		}
+
+		usort(
+			$gateways,
+			function ( $a, $b ) {
+				$pa = isset( $a['priority'] ) ? (int) $a['priority'] : 99;
+				$pb = isset( $b['priority'] ) ? (int) $b['priority'] : 99;
+				if ( $pa !== $pb ) {
+					return $pa - $pb;
+				}
+				return strcmp( isset( $a['created_at'] ) ? (string) $a['created_at'] : '', isset( $b['created_at'] ) ? (string) $b['created_at'] : '' );
+			}
+		);
+
+		if ( $active_only ) {
+			$gateways = array_values(
+				array_filter(
+					$gateways,
+					function ( $gw ) {
+						return ! empty( $gw['status'] );
+					}
+				)
+			);
+		}
+
+		return array_values( $gateways );
+	}
+
+	/**
+	 * Get a single SMS gateway by ID.
+	 *
+	 * @param string $id Gateway ID.
+	 * @return array|null
+	 */
+	public static function get_sms_gateway( $id ) {
+		$id = sanitize_key( (string) $id );
+		if ( '' === $id ) {
+			return null;
+		}
+		foreach ( self::get_sms_gateways( false ) as $gw ) {
+			if ( isset( $gw['id'] ) && $gw['id'] === $id ) {
+				return $gw;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Create or update an SMS gateway entry.
+	 *
+	 * @param array $raw Raw POST data.
+	 * @return array Saved gateway record.
+	 */
+	public static function save_sms_gateway( $raw ) {
+		$all      = self::get_all();
+		$gateways = self::get_sms_gateways( false );
+		$id       = isset( $raw['id'] ) ? sanitize_key( (string) $raw['id'] ) : '';
+		$found    = false;
+		$saved    = null;
+
+		foreach ( $gateways as $idx => $gw ) {
+			if ( '' !== $id && isset( $gw['id'] ) && $gw['id'] === $id ) {
+				$saved            = self::normalize_sms_gateway( $raw, $gw );
+				$gateways[ $idx ] = $saved;
+				$found            = true;
+				break;
+			}
+		}
+
+		if ( ! $found ) {
+			$saved      = self::normalize_sms_gateway( $raw, array() );
+			$gateways[] = $saved;
+		}
+
+		$all['sms_gateways'] = array_values( $gateways );
+
+		// Sync primary legacy flat fields to highest-priority active gateway for compatibility.
+		$active = array_values(
+			array_filter(
+				$all['sms_gateways'],
+				function ( $gw ) {
+					return ! empty( $gw['status'] );
+				}
+			)
+		);
+		if ( ! empty( $active ) ) {
+			usort(
+				$active,
+				function ( $a, $b ) {
+					return ( (int) $a['priority'] ) - ( (int) $b['priority'] );
+				}
+			);
+			$primary                  = $active[0];
+			$all['sms_provider']      = $primary['provider'];
+			$all['sms_username']      = $primary['username'];
+			$all['sms_api_key']       = $primary['api_key'];
+			$all['sms_sender_id']     = $primary['sender_id'];
+			$all['sms_transaction_type'] = $primary['transaction_type'];
+			$all['sms_api_url']       = $primary['api_url'];
+			$all['sms_balance_url']   = $primary['balance_url'];
+			$all['sms_api_method']    = $primary['api_method'];
+			$all['sms_body_format']   = $primary['body_format'];
+			$all['sms_param_api_key'] = $primary['param_api_key'];
+			$all['sms_param_sender_id'] = $primary['param_sender_id'];
+			$all['sms_param_to']      = $primary['param_to'];
+			$all['sms_param_message'] = $primary['param_message'];
+			$all['sms_extra_params']  = $primary['extra_params'];
+			$all['sms_price']         = $primary['price'];
+		}
+
+		update_option( self::OPTION_KEY, $all, false );
+		return $saved;
+	}
+
+	/**
+	 * Delete an SMS gateway by ID.
+	 *
+	 * @param string $id Gateway ID.
+	 * @return bool True if deleted.
+	 */
+	public static function delete_sms_gateway( $id ) {
+		$id       = sanitize_key( (string) $id );
+		$all      = self::get_all();
+		$gateways = self::get_sms_gateways( false );
+		$kept     = array();
+		$deleted  = false;
+
+		foreach ( $gateways as $gw ) {
+			if ( isset( $gw['id'] ) && $gw['id'] === $id ) {
+				$deleted = true;
+				continue;
+			}
+			$kept[] = $gw;
+		}
+
+		if ( ! $deleted ) {
+			return false;
+		}
+
+		$all['sms_gateways'] = array_values( $kept );
+
+		// Clear legacy flat credentials when deleting the migrated legacy entry or last gateway.
+		if ( empty( $kept ) || 'gw_legacy' === $id ) {
+			$all['sms_api_key']   = '';
+			$all['sms_api_url']   = '';
+			$all['sms_username']  = '';
+			$all['sms_sender_id'] = '';
+		}
+
+		update_option( self::OPTION_KEY, $all, false );
+		return true;
+	}
+
+	/**
+	 * Persist cached balance text for a gateway.
+	 *
+	 * @param string $id      Gateway ID.
+	 * @param string $balance Balance text.
+	 */
+	public static function update_sms_gateway_balance( $id, $balance ) {
+		$id       = sanitize_key( (string) $id );
+		$all      = self::get_all();
+		$gateways = self::get_sms_gateways( false );
+		$changed  = false;
+
+		foreach ( $gateways as $idx => $gw ) {
+			if ( isset( $gw['id'] ) && $gw['id'] === $id ) {
+				$gateways[ $idx ]['last_balance'] = sanitize_text_field( (string) $balance );
+				$changed                          = true;
+				break;
+			}
+		}
+
+		if ( $changed ) {
+			$all['sms_gateways'] = array_values( $gateways );
+			update_option( self::OPTION_KEY, $all, false );
+		}
+	}
+
+	/**
+	 * Get the effective per-SMS price (from highest-priority active gateway or legacy setting).
+	 *
+	 * @return float
+	 */
+	public static function get_effective_sms_price() {
+		$active = self::get_sms_gateways( true );
+		foreach ( $active as $gw ) {
+			if ( isset( $gw['price'] ) && '' !== trim( (string) $gw['price'] ) ) {
+				return (float) $gw['price'];
+			}
+		}
+		return (float) self::get( 'sms_price', 0 );
+	}
+
+	/**
+	 * Prepare a gateway record for safe frontend JSON (masks API key).
+	 *
+	 * @param array $gw Gateway record.
+	 * @return array
+	 */
+	public static function format_sms_gateway_for_ui( $gw ) {
+		$created_ts = ! empty( $gw['created_at'] ) ? strtotime( (string) $gw['created_at'] ) : false;
+		$added_ago  = $created_ts
+			? sprintf(
+				/* translators: %s: human-readable time difference */
+				__( 'Added %s ago', 'royal-lead-manager' ),
+				human_time_diff( $created_ts, current_time( 'timestamp' ) )
+			)
+			: __( 'Configured', 'royal-lead-manager' );
+
+		return array(
+			'id'               => (string) ( isset( $gw['id'] ) ? $gw['id'] : '' ),
+			'name'             => (string) ( isset( $gw['name'] ) ? $gw['name'] : '' ),
+			'provider'         => (string) ( isset( $gw['provider'] ) ? $gw['provider'] : 'generic' ),
+			'provider_label'   => self::sms_provider_short_label( isset( $gw['provider'] ) ? $gw['provider'] : 'generic' ),
+			'priority'         => (int) ( isset( $gw['priority'] ) ? $gw['priority'] : 1 ),
+			'status'           => ! empty( $gw['status'] ) ? 1 : 0,
+			'username'         => (string) ( isset( $gw['username'] ) ? $gw['username'] : '' ),
+			'has_api_key'      => ! empty( $gw['api_key'] ),
+			'sender_id'        => (string) ( isset( $gw['sender_id'] ) ? $gw['sender_id'] : '' ),
+			'transaction_type' => (string) ( isset( $gw['transaction_type'] ) ? $gw['transaction_type'] : 'T' ),
+			'price'            => (string) ( isset( $gw['price'] ) ? $gw['price'] : '' ),
+			'api_url'          => (string) ( isset( $gw['api_url'] ) ? $gw['api_url'] : '' ),
+			'balance_url'      => (string) ( isset( $gw['balance_url'] ) ? $gw['balance_url'] : '' ),
+			'api_method'       => (string) ( isset( $gw['api_method'] ) ? $gw['api_method'] : 'POST' ),
+			'body_format'      => (string) ( isset( $gw['body_format'] ) ? $gw['body_format'] : 'form' ),
+			'param_api_key'    => (string) ( isset( $gw['param_api_key'] ) ? $gw['param_api_key'] : 'api_key' ),
+			'param_sender_id'  => (string) ( isset( $gw['param_sender_id'] ) ? $gw['param_sender_id'] : 'senderid' ),
+			'param_to'         => (string) ( isset( $gw['param_to'] ) ? $gw['param_to'] : 'number' ),
+			'param_message'    => (string) ( isset( $gw['param_message'] ) ? $gw['param_message'] : 'message' ),
+			'extra_params'     => (string) ( isset( $gw['extra_params'] ) ? $gw['extra_params'] : '' ),
+			'last_balance'     => (string) ( isset( $gw['last_balance'] ) ? $gw['last_balance'] : '' ),
+			'added_ago'        => $added_ago,
+		);
 	}
 
 	/**

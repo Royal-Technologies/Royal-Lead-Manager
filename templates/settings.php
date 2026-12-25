@@ -13,14 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$sms_providers = array(
-	'generic'  => __( 'Generic HTTP API (Custom URL & Param Mapping)', 'royal-lead-manager' ),
-	'alpha'    => __( 'Alpha SMS (sms.net.bd)', 'royal-lead-manager' ),
-	'mimsms'   => __( 'MimSMS (api.mimsms.com)', 'royal-lead-manager' ),
-	'bdwebs'   => __( 'BDWebs SMS (bdwebs.com — Auto Bangla Unicode)', 'royal-lead-manager' ),
-	'greenweb' => __( 'GreenWeb SMS (greenweb.com.bd)', 'royal-lead-manager' ),
-	'smsq'     => __( 'SMSQ (smsq.com.bd)', 'royal-lead-manager' ),
-);
+$sms_providers = RLM_Settings::sms_providers();
+$sms_gateways  = array_map( array( 'RLM_Settings', 'format_sms_gateway_for_ui' ), RLM_Settings::get_sms_gateways( false ) );
 
 $assignable_user_ids = isset( $settings['assignable_users'] ) && is_array( $settings['assignable_users'] )
 	? array_map( 'absint', $settings['assignable_users'] )
@@ -216,85 +210,98 @@ $wp_role_names       = $wp_roles_obj ? $wp_roles_obj->get_names() : array();
 				</div>
 
 				<div class="rlm-field rlm-field-full">
-					<label for="rlm-sms-provider"><?php esc_html_e( 'SMS Gateway Provider (compatible with eSMS drivers)', 'royal-lead-manager' ); ?></label>
-					<select id="rlm-sms-provider" name="sms_provider" class="rlm-select">
-						<?php foreach ( $sms_providers as $pkey => $plabel ) : ?>
-							<option value="<?php echo esc_attr( $pkey ); ?>" <?php selected( $settings['sms_provider'], $pkey ); ?>><?php echo esc_html( $plabel ); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</div>
+					<div class="rlm-sms-apis-header">
+						<div>
+							<h3 class="rlm-sms-apis-title">
+								<span class="dashicons dashicons-rss"></span>
+								<?php esc_html_e( 'SMS APIs', 'royal-lead-manager' ); ?>
+							</h3>
+							<p class="rlm-sms-apis-subtitle"><?php esc_html_e( 'Configure multiple SMS gateways with priority and fallback support.', 'royal-lead-manager' ); ?></p>
+						</div>
+						<button type="button" class="rlm-btn rlm-btn-primary rlm-js-open-sms-gw-add">
+							<span class="dashicons dashicons-plus-alt2"></span>
+							<span><?php esc_html_e( 'Add New API', 'royal-lead-manager' ); ?></span>
+						</button>
+					</div>
 
-				<div class="rlm-field rlm-sms-username-wrap">
-					<label><?php esc_html_e( 'Username / Account Email (MimSMS / BDWebs)', 'royal-lead-manager' ); ?></label>
-					<input type="text" name="sms_username" value="<?php echo esc_attr( $settings['sms_username'] ); ?>" class="rlm-input" />
-				</div>
-
-				<div class="rlm-field">
-					<label><?php esc_html_e( 'API Key / Token / Password', 'royal-lead-manager' ); ?></label>
-					<input type="password" name="sms_api_key" value="" class="rlm-input" placeholder="<?php echo '' !== $settings['sms_api_key'] ? esc_attr__( '•••••••• (saved — leave blank to keep)', 'royal-lead-manager' ) : ''; ?>" autocomplete="new-password" />
-					<?php if ( '' !== $settings['sms_api_key'] ) : ?>
-						<label class="rlm-checkbox-label rlm-help"><input type="checkbox" name="sms_api_key_clear" value="1" /> <?php esc_html_e( 'Clear saved API key', 'royal-lead-manager' ); ?></label>
-					<?php endif; ?>
-				</div>
-
-				<div class="rlm-field">
-					<label><?php esc_html_e( 'Approved Sender ID / Masking', 'royal-lead-manager' ); ?></label>
-					<input type="text" name="sms_sender_id" value="<?php echo esc_attr( $settings['sms_sender_id'] ); ?>" class="rlm-input" />
-				</div>
-
-				<div class="rlm-field rlm-sms-tx-wrap">
-					<label><?php esc_html_e( 'MimSMS Transaction Type', 'royal-lead-manager' ); ?></label>
-					<select name="sms_transaction_type" class="rlm-select">
-						<option value="T" <?php selected( $settings['sms_transaction_type'], 'T' ); ?>><?php esc_html_e( 'T — Transactional', 'royal-lead-manager' ); ?></option>
-						<option value="D" <?php selected( $settings['sms_transaction_type'], 'D' ); ?>><?php esc_html_e( 'D — Dynamic', 'royal-lead-manager' ); ?></option>
-						<option value="P" <?php selected( $settings['sms_transaction_type'], 'P' ); ?>><?php esc_html_e( 'P — Promotional', 'royal-lead-manager' ); ?></option>
-					</select>
-				</div>
-
-				<div class="rlm-field">
-					<label><?php esc_html_e( 'Per-SMS Price (for cost estimate)', 'royal-lead-manager' ); ?></label>
-					<input type="number" step="0.0001" min="0" name="sms_price" value="<?php echo esc_attr( (string) $settings['sms_price'] ); ?>" class="rlm-input" placeholder="0.35" />
-				</div>
-
-				<div class="rlm-field rlm-sms-generic-field">
-					<label><?php esc_html_e( 'API Endpoint URL', 'royal-lead-manager' ); ?></label>
-					<input type="url" name="sms_api_url" value="<?php echo esc_attr( $settings['sms_api_url'] ); ?>" class="rlm-input" placeholder="https://api.example.com/sms/send" />
-				</div>
-
-				<div class="rlm-field rlm-sms-generic-field">
-					<label><?php esc_html_e( 'Balance Check URL', 'royal-lead-manager' ); ?></label>
-					<input type="url" name="sms_balance_url" value="<?php echo esc_attr( $settings['sms_balance_url'] ); ?>" class="rlm-input" placeholder="https://api.example.com/balance" />
-				</div>
-
-				<div class="rlm-field rlm-sms-generic-only">
-					<label><?php esc_html_e( 'HTTP Method', 'royal-lead-manager' ); ?></label>
-					<select name="sms_api_method" class="rlm-select">
-						<option value="POST" <?php selected( $settings['sms_api_method'], 'POST' ); ?>>POST</option>
-						<option value="GET" <?php selected( $settings['sms_api_method'], 'GET' ); ?>>GET</option>
-					</select>
-				</div>
-
-				<div class="rlm-field rlm-sms-generic-only">
-					<label><?php esc_html_e( 'POST Body Format', 'royal-lead-manager' ); ?></label>
-					<select name="sms_body_format" class="rlm-select">
-						<option value="form" <?php selected( $settings['sms_body_format'], 'form' ); ?>>Form (x-www-form-urlencoded)</option>
-						<option value="json" <?php selected( $settings['sms_body_format'], 'json' ); ?>>JSON</option>
-					</select>
-				</div>
-
-				<div class="rlm-field rlm-sms-generic-only"><label><?php esc_html_e( 'Param: API Key', 'royal-lead-manager' ); ?></label><input type="text" name="sms_param_api_key" value="<?php echo esc_attr( $settings['sms_param_api_key'] ); ?>" class="rlm-input" /></div>
-				<div class="rlm-field rlm-sms-generic-only"><label><?php esc_html_e( 'Param: Sender ID', 'royal-lead-manager' ); ?></label><input type="text" name="sms_param_sender_id" value="<?php echo esc_attr( $settings['sms_param_sender_id'] ); ?>" class="rlm-input" /></div>
-				<div class="rlm-field rlm-sms-generic-only"><label><?php esc_html_e( 'Param: Recipient Number', 'royal-lead-manager' ); ?></label><input type="text" name="sms_param_to" value="<?php echo esc_attr( $settings['sms_param_to'] ); ?>" class="rlm-input" /></div>
-				<div class="rlm-field rlm-sms-generic-only"><label><?php esc_html_e( 'Param: Message Text', 'royal-lead-manager' ); ?></label><input type="text" name="sms_param_message" value="<?php echo esc_attr( $settings['sms_param_message'] ); ?>" class="rlm-input" /></div>
-				<div class="rlm-field rlm-field-full rlm-sms-generic-only">
-					<label><?php esc_html_e( 'Extra Static Parameters (JSON or key=value per line)', 'royal-lead-manager' ); ?></label>
-					<textarea name="sms_extra_params" rows="2" class="rlm-textarea" placeholder='type=unicode'><?php echo esc_textarea( $settings['sms_extra_params'] ); ?></textarea>
-				</div>
-
-				<div class="rlm-field rlm-field-full">
-					<button type="button" class="rlm-btn rlm-btn-outline rlm-js-sms-balance">
-						<span class="dashicons dashicons-money-alt"></span> <?php esc_html_e( 'Test / Check SMS Balance', 'royal-lead-manager' ); ?>
-					</button>
+					<div class="rlm-table-wrap rlm-sms-apis-table-wrap">
+						<table class="rlm-table rlm-sms-apis-table" id="rlm-sms-gateways-table">
+							<thead>
+								<tr>
+									<th style="width:90px;"><?php esc_html_e( 'Priority', 'royal-lead-manager' ); ?></th>
+									<th><?php esc_html_e( 'Provider Name', 'royal-lead-manager' ); ?></th>
+									<th><?php esc_html_e( 'API URL / Username', 'royal-lead-manager' ); ?></th>
+									<th style="width:140px;"><?php esc_html_e( 'Balance', 'royal-lead-manager' ); ?></th>
+									<th style="width:120px;"><?php esc_html_e( 'Status', 'royal-lead-manager' ); ?></th>
+									<th style="width:170px;text-align:right;"><?php esc_html_e( 'Actions', 'royal-lead-manager' ); ?></th>
+								</tr>
+							</thead>
+							<tbody id="rlm-sms-gateways-tbody">
+								<?php if ( empty( $sms_gateways ) ) : ?>
+									<tr class="rlm-sms-empty-row">
+										<td colspan="6">
+											<div class="rlm-empty-state rlm-empty-compact">
+												<span class="dashicons dashicons-rss"></span>
+												<p><?php esc_html_e( 'No SMS gateways configured yet. Click "+ Add New API" to add one.', 'royal-lead-manager' ); ?></p>
+											</div>
+										</td>
+									</tr>
+								<?php else : ?>
+									<?php foreach ( $sms_gateways as $gw ) : ?>
+										<?php
+										$gw_endpoint = '' !== $gw['api_url'] ? $gw['api_url'] : ( '' !== $gw['username'] ? $gw['username'] : '—' );
+										$gw_balance  = '' !== $gw['last_balance'] ? $gw['last_balance'] : __( 'Check', 'royal-lead-manager' );
+										$gw_json     = wp_json_encode( $gw );
+										?>
+										<tr data-gateway-id="<?php echo esc_attr( $gw['id'] ); ?>">
+											<td>
+												<span class="rlm-sms-priority-badge"><?php echo esc_html( (string) $gw['priority'] ); ?></span>
+											</td>
+											<td>
+												<div class="rlm-sms-gw-name"><?php echo esc_html( $gw['name'] ); ?></div>
+												<div class="rlm-sms-gw-meta"><?php echo esc_html( $gw['added_ago'] ); ?></div>
+											</td>
+											<td class="rlm-sms-gw-url"><?php echo esc_html( $gw_endpoint ); ?></td>
+											<td>
+												<button
+													type="button"
+													class="rlm-sms-balance-pill rlm-js-sms-gw-balance"
+													data-gateway-id="<?php echo esc_attr( $gw['id'] ); ?>"
+													title="<?php esc_attr_e( 'Click to refresh live balance', 'royal-lead-manager' ); ?>"
+												>
+													<span class="dashicons dashicons-money-alt"></span>
+													<span class="rlm-sms-balance-val"><?php echo esc_html( $gw_balance ); ?></span>
+												</button>
+											</td>
+											<td>
+												<?php if ( ! empty( $gw['status'] ) ) : ?>
+													<span class="rlm-badge rlm-badge-success rlm-sms-status-pill">
+														<span class="dashicons dashicons-yes-alt"></span> <?php esc_html_e( 'Active', 'royal-lead-manager' ); ?>
+													</span>
+												<?php else : ?>
+													<span class="rlm-badge rlm-badge-neutral rlm-sms-status-pill">
+														<?php esc_html_e( 'Inactive', 'royal-lead-manager' ); ?>
+													</span>
+												<?php endif; ?>
+											</td>
+											<td style="text-align:right;">
+												<div class="rlm-btn-group" style="justify-content:flex-end;">
+													<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-outline rlm-js-open-sms-gw-edit" data-gateway="<?php echo esc_attr( $gw_json ); ?>">
+														<span class="dashicons dashicons-edit"></span>
+														<span><?php esc_html_e( 'Edit', 'royal-lead-manager' ); ?></span>
+													</button>
+													<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-danger-outline rlm-js-sms-gw-delete" data-gateway-id="<?php echo esc_attr( $gw['id'] ); ?>" data-gateway-name="<?php echo esc_attr( $gw['name'] ); ?>">
+														<span class="dashicons dashicons-trash"></span>
+														<span><?php esc_html_e( 'Delete', 'royal-lead-manager' ); ?></span>
+													</button>
+												</div>
+											</td>
+										</tr>
+									<?php endforeach; ?>
+								<?php endif; ?>
+							</tbody>
+						</table>
+					</div>
 				</div>
 			</div>
 		</div>
@@ -496,3 +503,132 @@ $wp_role_names       = $wp_roles_obj ? $wp_roles_obj->get_names() : array();
 		</div>
 	</section>
 </form>
+
+<!-- Right Slide-Over Drawer: Add / Edit SMS Gateway -->
+<div class="rlm-drawer-overlay" id="rlm-drawer-sms-gateway" role="dialog" aria-modal="true" aria-labelledby="rlm-drawer-sms-gw-title" aria-hidden="true">
+	<div class="rlm-drawer">
+		<div class="rlm-drawer-header">
+			<div class="rlm-drawer-header-text">
+				<h2 class="rlm-drawer-title" id="rlm-drawer-sms-gw-title"><?php esc_html_e( 'Add New SMS API', 'royal-lead-manager' ); ?></h2>
+				<p class="rlm-drawer-subtitle"><?php esc_html_e( 'Lower priority numbers are tried first. Active gateways act as automatic fallback.', 'royal-lead-manager' ); ?></p>
+			</div>
+			<button type="button" class="rlm-drawer-close" data-rlm-drawer-close aria-label="<?php esc_attr_e( 'Close modal', 'royal-lead-manager' ); ?>" title="<?php esc_attr_e( 'Close', 'royal-lead-manager' ); ?>">
+				<span class="dashicons dashicons-no-alt"></span>
+			</button>
+		</div>
+
+		<form id="rlm-sms-gw-form" class="rlm-drawer-form">
+			<input type="hidden" name="id" id="rlm-gw-id" value="" />
+
+			<div class="rlm-drawer-body">
+				<div class="rlm-form-grid">
+					<div class="rlm-field rlm-field-full">
+						<label for="rlm-gw-provider"><?php esc_html_e( 'Gateway Provider *', 'royal-lead-manager' ); ?></label>
+						<select id="rlm-gw-provider" name="provider" class="rlm-select">
+							<?php foreach ( $sms_providers as $pkey => $plabel ) : ?>
+								<option value="<?php echo esc_attr( $pkey ); ?>"><?php echo esc_html( $plabel ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-gw-name"><?php esc_html_e( 'Display / Provider Name *', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-gw-name" name="name" class="rlm-input" required placeholder="e.g. BDWebs SMS" />
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-gw-priority"><?php esc_html_e( 'Priority (1 = Highest) *', 'royal-lead-manager' ); ?></label>
+						<input type="number" id="rlm-gw-priority" name="priority" min="1" max="999" value="1" class="rlm-input" required />
+					</div>
+
+					<div class="rlm-field rlm-sms-username-wrap">
+						<label for="rlm-gw-username"><?php esc_html_e( 'Username / Account Email', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-gw-username" name="username" class="rlm-input" />
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-gw-api-key"><?php esc_html_e( 'API Key / Token / Password', 'royal-lead-manager' ); ?></label>
+						<input type="password" id="rlm-gw-api-key" name="api_key" value="" class="rlm-input" autocomplete="new-password" />
+						<label class="rlm-checkbox-label rlm-help" id="rlm-gw-clear-key-wrap" style="display:none;">
+							<input type="checkbox" name="api_key_clear" id="rlm-gw-api-key-clear" value="1" />
+							<?php esc_html_e( 'Clear saved API key', 'royal-lead-manager' ); ?>
+						</label>
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-gw-sender-id"><?php esc_html_e( 'Approved Sender ID / Masking', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-gw-sender-id" name="sender_id" class="rlm-input" />
+					</div>
+
+					<div class="rlm-field rlm-sms-tx-wrap">
+						<label for="rlm-gw-tx-type"><?php esc_html_e( 'MimSMS Transaction Type', 'royal-lead-manager' ); ?></label>
+						<select id="rlm-gw-tx-type" name="transaction_type" class="rlm-select">
+							<option value="T"><?php esc_html_e( 'T — Transactional', 'royal-lead-manager' ); ?></option>
+							<option value="D"><?php esc_html_e( 'D — Dynamic', 'royal-lead-manager' ); ?></option>
+							<option value="P"><?php esc_html_e( 'P — Promotional', 'royal-lead-manager' ); ?></option>
+						</select>
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-gw-price"><?php esc_html_e( 'Per-SMS Price (for cost estimate)', 'royal-lead-manager' ); ?></label>
+						<input type="number" step="0.0001" min="0" id="rlm-gw-price" name="price" class="rlm-input" placeholder="0.35" />
+					</div>
+
+					<div class="rlm-field rlm-sms-generic-field">
+						<label for="rlm-gw-api-url"><?php esc_html_e( 'API Endpoint URL', 'royal-lead-manager' ); ?></label>
+						<input type="url" id="rlm-gw-api-url" name="api_url" class="rlm-input" placeholder="https://api.example.com/sms/send" />
+					</div>
+
+					<div class="rlm-field rlm-sms-generic-field">
+						<label for="rlm-gw-balance-url"><?php esc_html_e( 'Balance Check URL', 'royal-lead-manager' ); ?></label>
+						<input type="url" id="rlm-gw-balance-url" name="balance_url" class="rlm-input" placeholder="https://api.example.com/balance" />
+					</div>
+
+					<div class="rlm-field rlm-sms-generic-only">
+						<label for="rlm-gw-method"><?php esc_html_e( 'HTTP Method', 'royal-lead-manager' ); ?></label>
+						<select id="rlm-gw-method" name="api_method" class="rlm-select">
+							<option value="POST">POST</option>
+							<option value="GET">GET</option>
+						</select>
+					</div>
+
+					<div class="rlm-field rlm-sms-generic-only">
+						<label for="rlm-gw-format"><?php esc_html_e( 'POST Body Format', 'royal-lead-manager' ); ?></label>
+						<select id="rlm-gw-format" name="body_format" class="rlm-select">
+							<option value="form">Form (x-www-form-urlencoded)</option>
+							<option value="json">JSON</option>
+						</select>
+					</div>
+
+					<div class="rlm-field rlm-sms-generic-only"><label for="rlm-gw-p-key"><?php esc_html_e( 'Param: API Key', 'royal-lead-manager' ); ?></label><input type="text" id="rlm-gw-p-key" name="param_api_key" value="api_key" class="rlm-input" /></div>
+					<div class="rlm-field rlm-sms-generic-only"><label for="rlm-gw-p-sender"><?php esc_html_e( 'Param: Sender ID', 'royal-lead-manager' ); ?></label><input type="text" id="rlm-gw-p-sender" name="param_sender_id" value="senderid" class="rlm-input" /></div>
+					<div class="rlm-field rlm-sms-generic-only"><label for="rlm-gw-p-to"><?php esc_html_e( 'Param: Recipient Number', 'royal-lead-manager' ); ?></label><input type="text" id="rlm-gw-p-to" name="param_to" value="number" class="rlm-input" /></div>
+					<div class="rlm-field rlm-sms-generic-only"><label for="rlm-gw-p-msg"><?php esc_html_e( 'Param: Message Text', 'royal-lead-manager' ); ?></label><input type="text" id="rlm-gw-p-msg" name="param_message" value="message" class="rlm-input" /></div>
+
+					<div class="rlm-field rlm-field-full rlm-sms-generic-only">
+						<label for="rlm-gw-extra"><?php esc_html_e( 'Extra Static Parameters (JSON or key=value per line)', 'royal-lead-manager' ); ?></label>
+						<textarea id="rlm-gw-extra" name="extra_params" rows="2" class="rlm-textarea" placeholder="type=unicode"></textarea>
+					</div>
+
+					<div class="rlm-field rlm-field-full">
+						<label class="rlm-checkbox-label">
+							<input type="checkbox" id="rlm-gw-status" name="status" value="1" checked />
+							<strong><?php esc_html_e( 'Active (enabled for sending & fallback)', 'royal-lead-manager' ); ?></strong>
+						</label>
+					</div>
+				</div>
+			</div>
+
+			<div class="rlm-drawer-footer">
+				<span class="rlm-muted"><?php esc_html_e( 'Fields marked * are required.', 'royal-lead-manager' ); ?></span>
+				<div class="rlm-drawer-footer-actions">
+					<button type="button" class="rlm-btn rlm-btn-ghost" data-rlm-drawer-close><?php esc_html_e( 'Cancel', 'royal-lead-manager' ); ?></button>
+					<button type="submit" class="rlm-btn rlm-btn-primary" id="rlm-gw-save-btn">
+						<span class="dashicons dashicons-saved"></span>
+						<span id="rlm-gw-submit-label"><?php esc_html_e( 'Save API', 'royal-lead-manager' ); ?></span>
+					</button>
+				</div>
+			</div>
+		</form>
+	</div>
+</div>

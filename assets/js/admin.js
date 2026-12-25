@@ -519,12 +519,84 @@
 	}
 
 	function syncSmsProviderFields() {
-		if (!$('#rlm-sms-provider').length) return;
-		var p = $('#rlm-sms-provider').val() || 'generic';
-		$('.rlm-sms-username-wrap').toggle(p === 'mimsms' || p === 'bdwebs');
-		$('.rlm-sms-tx-wrap').toggle(p === 'mimsms');
-		$('.rlm-sms-generic-only').toggle(p === 'generic');
-		$('.rlm-sms-generic-field').toggle(p === 'generic' || p === 'bdwebs');
+		var $sel = $('#rlm-gw-provider');
+		if (!$sel.length) return;
+		var p = $sel.val() || 'generic';
+		$('#rlm-sms-gw-form .rlm-sms-username-wrap').toggle(p === 'mimsms' || p === 'bdwebs');
+		$('#rlm-sms-gw-form .rlm-sms-tx-wrap').toggle(p === 'mimsms');
+		$('#rlm-sms-gw-form .rlm-sms-generic-only').toggle(p === 'generic');
+		$('#rlm-sms-gw-form .rlm-sms-generic-field').toggle(p === 'generic' || p === 'bdwebs');
+	}
+
+	function escHtml(str) {
+		return $('<div>').text(str == null ? '' : String(str)).html();
+	}
+
+	function renderSmsGatewaysTable(list) {
+		var $tbody = $('#rlm-sms-gateways-tbody');
+		if (!$tbody.length) return;
+		if (!list || !list.length) {
+			$tbody.html(
+				'<tr class="rlm-sms-empty-row"><td colspan="6">' +
+				'<div class="rlm-empty-state rlm-empty-compact">' +
+				'<span class="dashicons dashicons-rss"></span>' +
+				'<p>No SMS gateways configured yet. Click "+ Add New API" to add one.</p>' +
+				'</div></td></tr>'
+			);
+			return;
+		}
+		var html = '';
+		list.forEach(function (gw) {
+			var endpoint = gw.api_url ? gw.api_url : (gw.username ? gw.username : '—');
+			var bal = gw.last_balance ? gw.last_balance : 'Check';
+			var statusHtml = gw.status
+				? '<span class="rlm-badge rlm-badge-success rlm-sms-status-pill"><span class="dashicons dashicons-yes-alt"></span> Active</span>'
+				: '<span class="rlm-badge rlm-badge-neutral rlm-sms-status-pill">Inactive</span>';
+			var payload = escHtml(JSON.stringify(gw));
+			html += '<tr data-gateway-id="' + escHtml(gw.id) + '">' +
+				'<td><span class="rlm-sms-priority-badge">' + escHtml(gw.priority) + '</span></td>' +
+				'<td><div class="rlm-sms-gw-name">' + escHtml(gw.name) + '</div><div class="rlm-sms-gw-meta">' + escHtml(gw.added_ago || '') + '</div></td>' +
+				'<td class="rlm-sms-gw-url">' + escHtml(endpoint) + '</td>' +
+				'<td><button type="button" class="rlm-sms-balance-pill rlm-js-sms-gw-balance" data-gateway-id="' + escHtml(gw.id) + '" title="Click to refresh live balance">' +
+					'<span class="dashicons dashicons-money-alt"></span><span class="rlm-sms-balance-val">' + escHtml(bal) + '</span></button></td>' +
+				'<td>' + statusHtml + '</td>' +
+				'<td style="text-align:right;"><div class="rlm-btn-group" style="justify-content:flex-end;">' +
+					'<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-outline rlm-js-open-sms-gw-edit" data-gateway="' + payload + '">' +
+						'<span class="dashicons dashicons-edit"></span><span>Edit</span></button>' +
+					'<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-danger-outline rlm-js-sms-gw-delete" data-gateway-id="' + escHtml(gw.id) + '" data-gateway-name="' + escHtml(gw.name) + '">' +
+						'<span class="dashicons dashicons-trash"></span><span>Delete</span></button>' +
+				'</div></td>' +
+			'</tr>';
+		});
+		$tbody.html(html);
+	}
+
+	function resetSmsGwDrawer(gw) {
+		var isEdit = !!(gw && gw.id);
+		$('#rlm-drawer-sms-gw-title').text(isEdit ? 'Edit SMS API' : 'Add New SMS API');
+		$('#rlm-gw-submit-label').text(isEdit ? 'Update API' : 'Save API');
+		$('#rlm-gw-id').val(isEdit ? gw.id : '');
+		$('#rlm-gw-provider').val(isEdit ? gw.provider : 'bdwebs');
+		$('#rlm-gw-name').val(isEdit ? gw.name : '');
+		$('#rlm-gw-priority').val(isEdit ? gw.priority : 1);
+		$('#rlm-gw-username').val(isEdit ? (gw.username || '') : '');
+		$('#rlm-gw-api-key').val('').attr('placeholder', isEdit && gw.has_api_key ? '•••••••• (saved — leave blank to keep)' : '');
+		$('#rlm-gw-api-key-clear').prop('checked', false);
+		$('#rlm-gw-clear-key-wrap').toggle(isEdit && !!gw.has_api_key);
+		$('#rlm-gw-sender-id').val(isEdit ? (gw.sender_id || '') : '');
+		$('#rlm-gw-tx-type').val(isEdit ? (gw.transaction_type || 'T') : 'T');
+		$('#rlm-gw-price').val(isEdit ? (gw.price || '') : '');
+		$('#rlm-gw-api-url').val(isEdit ? (gw.api_url || '') : '');
+		$('#rlm-gw-balance-url').val(isEdit ? (gw.balance_url || '') : '');
+		$('#rlm-gw-method').val(isEdit ? (gw.api_method || 'POST') : 'POST');
+		$('#rlm-gw-format').val(isEdit ? (gw.body_format || 'form') : 'form');
+		$('#rlm-gw-p-key').val(isEdit ? (gw.param_api_key || 'api_key') : 'api_key');
+		$('#rlm-gw-p-sender').val(isEdit ? (gw.param_sender_id || 'senderid') : 'senderid');
+		$('#rlm-gw-p-to').val(isEdit ? (gw.param_to || 'number') : 'number');
+		$('#rlm-gw-p-msg').val(isEdit ? (gw.param_message || 'message') : 'message');
+		$('#rlm-gw-extra').val(isEdit ? (gw.extra_params || '') : '');
+		$('#rlm-gw-status').prop('checked', isEdit ? !!gw.status : true);
+		syncSmsProviderFields();
 	}
 
 	function initAutoDrawers($scope, hashOverride) {
@@ -1315,8 +1387,127 @@
 		});
 	});
 
-	// 12. Settings: Dynamic SMS Provider fields (synced with eSMS drivers)
-	$(document).on('change', '#rlm-sms-provider', syncSmsProviderFields);
+	// 12. Settings: Multi SMS Gateway CRUD Drawer (eSMS style)
+	$(document).on('change', '#rlm-gw-provider', function () {
+		syncSmsProviderFields();
+		if (!$('#rlm-gw-id').val() && !$.trim($('#rlm-gw-name').val())) {
+			var labels = {
+				generic: 'Generic HTTP API',
+				alpha: 'Alpha Net SMS',
+				mimsms: 'MimSMS',
+				bdwebs: 'BDWebs SMS',
+				greenweb: 'GreenWeb SMS',
+				smsq: 'SMSQ'
+			};
+			$('#rlm-gw-name').val(labels[$(this).val()] || '');
+		}
+	});
+
+	$(document).on('click', '.rlm-js-open-sms-gw-add', function () {
+		resetSmsGwDrawer(null);
+		openDrawer('rlm-drawer-sms-gateway');
+	});
+
+	$(document).on('click', '.rlm-js-open-sms-gw-edit', function () {
+		var raw = $(this).attr('data-gateway');
+		var gw = null;
+		try { gw = raw ? JSON.parse(raw) : null; } catch (e) { gw = null; }
+		if (!gw) return;
+		resetSmsGwDrawer(gw);
+		openDrawer('rlm-drawer-sms-gateway');
+	});
+
+	$(document).on('submit', '#rlm-sms-gw-form', function (e) {
+		e.preventDefault();
+		var $form = $(this);
+		var $btn = $('#rlm-gw-save-btn');
+		var payload = {
+			action: 'rlm_sms_gateway_save',
+			id: $('#rlm-gw-id').val(),
+			provider: $('#rlm-gw-provider').val(),
+			name: $('#rlm-gw-name').val(),
+			priority: $('#rlm-gw-priority').val(),
+			username: $('#rlm-gw-username').val(),
+			api_key: $('#rlm-gw-api-key').val(),
+			api_key_clear: $('#rlm-gw-api-key-clear').is(':checked') ? 1 : 0,
+			sender_id: $('#rlm-gw-sender-id').val(),
+			transaction_type: $('#rlm-gw-tx-type').val(),
+			price: $('#rlm-gw-price').val(),
+			api_url: $('#rlm-gw-api-url').val(),
+			balance_url: $('#rlm-gw-balance-url').val(),
+			api_method: $('#rlm-gw-method').val(),
+			body_format: $('#rlm-gw-format').val(),
+			param_api_key: $('#rlm-gw-p-key').val(),
+			param_sender_id: $('#rlm-gw-p-sender').val(),
+			param_to: $('#rlm-gw-p-to').val(),
+			param_message: $('#rlm-gw-p-msg').val(),
+			extra_params: $('#rlm-gw-extra').val(),
+			status: $('#rlm-gw-status').is(':checked') ? 1 : 0
+		};
+		$btn.prop('disabled', true);
+		ajaxPost(payload).done(function (resp) {
+			if (resp.success) {
+				invalidateViewCache();
+				renderSmsGatewaysTable(resp.data.gateways || []);
+				closeDrawer('rlm-drawer-sms-gateway');
+				toast('success', resp.data.message || 'SMS gateway saved');
+			} else {
+				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Could not save gateway.');
+			}
+		}).fail(function () {
+			modal('error', i18n.errorTitle, 'Request failed.');
+		}).always(function () {
+			$btn.prop('disabled', false);
+		});
+	});
+
+	$(document).on('click', '.rlm-js-sms-gw-delete', function () {
+		var id = $(this).data('gateway-id');
+		var name = $(this).data('gateway-name') || 'this gateway';
+		Swal.fire({
+			icon: 'warning',
+			title: 'Delete SMS API?',
+			text: 'Remove "' + name + '" from configured gateways?',
+			showCancelButton: true,
+			confirmButtonColor: '#e11d48',
+			confirmButtonText: 'Yes, delete'
+		}).then(function (r) {
+			if (!r.isConfirmed) return;
+			ajaxPost({ action: 'rlm_sms_gateway_delete', id: id }).done(function (resp) {
+				if (resp.success) {
+					invalidateViewCache();
+					renderSmsGatewaysTable(resp.data.gateways || []);
+					toast('success', resp.data.message || 'Deleted');
+				} else {
+					modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Delete failed.');
+				}
+			});
+		});
+	});
+
+	$(document).on('click', '.rlm-js-sms-gw-balance', function () {
+		var $btn = $(this);
+		var $val = $btn.find('.rlm-sms-balance-val');
+		var id = $btn.data('gateway-id');
+		var prev = $val.text();
+		$btn.prop('disabled', true);
+		$val.text('...');
+		ajaxPost({ action: 'rlm_sms_balance', gateway_id: id }).done(function (resp) {
+			if (resp.success) {
+				invalidateViewCache();
+				$val.text(resp.data.balance);
+				toast('success', 'Balance updated');
+			} else {
+				$val.text(prev);
+				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Could not fetch balance.');
+			}
+		}).fail(function () {
+			$val.text(prev);
+			modal('error', i18n.errorTitle, 'Balance check failed.');
+		}).always(function () {
+			$btn.prop('disabled', false);
+		});
+	});
 
 	// 13. REST API Key Regenerate / Revoke
 	$(document).on('click', '#rlm-regen-key-btn', function () {

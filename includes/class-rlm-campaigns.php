@@ -600,11 +600,46 @@ class RLM_Campaigns {
 	 * @return array{ok:bool,error:string,response:string}
 	 */
 	public static function send_sms_via_gateway( $phone, $message ) {
-		$provider   = sanitize_key( (string) RLM_Settings::get( 'sms_provider', 'generic' ) );
-		$username   = trim( (string) RLM_Settings::get( 'sms_username', '' ) );
-		$api_key    = trim( (string) RLM_Settings::get( 'sms_api_key', '' ) );
-		$sender_id  = trim( (string) RLM_Settings::get( 'sms_sender_id', '' ) );
-		$tx_type    = (string) RLM_Settings::get( 'sms_transaction_type', 'T' );
+		$gateways = RLM_Settings::get_sms_gateways( true );
+		if ( empty( $gateways ) ) {
+			return array(
+				'ok'       => false,
+				'error'    => __( 'No active SMS gateway is configured. Add one in Settings → Bulk SMS.', 'royal-lead-manager' ),
+				'response' => '',
+			);
+		}
+
+		$errors = array();
+		foreach ( $gateways as $gw ) {
+			$res = self::send_sms_with_config( $gw, $phone, $message );
+			if ( ! empty( $res['ok'] ) ) {
+				return $res;
+			}
+			$gw_name  = isset( $gw['name'] ) && '' !== (string) $gw['name'] ? (string) $gw['name'] : strtoupper( (string) $gw['provider'] );
+			$errors[] = $gw_name . ': ' . ( isset( $res['error'] ) ? (string) $res['error'] : __( 'Failed', 'royal-lead-manager' ) );
+		}
+
+		return array(
+			'ok'       => false,
+			'error'    => implode( ' | ', $errors ),
+			'response' => '',
+		);
+	}
+
+	/**
+	 * Send an SMS message via a specific gateway configuration array.
+	 *
+	 * @param array  $gw      Gateway configuration array.
+	 * @param string $phone   Recipient phone.
+	 * @param string $message Unicode / Bangla message text.
+	 * @return array{ok:bool,error:string,response:string}
+	 */
+	public static function send_sms_with_config( $gw, $phone, $message ) {
+		$provider   = sanitize_key( (string) ( isset( $gw['provider'] ) ? $gw['provider'] : 'generic' ) );
+		$username   = trim( (string) ( isset( $gw['username'] ) ? $gw['username'] : '' ) );
+		$api_key    = trim( (string) ( isset( $gw['api_key'] ) ? $gw['api_key'] : '' ) );
+		$sender_id  = trim( (string) ( isset( $gw['sender_id'] ) ? $gw['sender_id'] : '' ) );
+		$tx_type    = (string) ( isset( $gw['transaction_type'] ) ? $gw['transaction_type'] : 'T' );
 		$local      = RLM_Helpers::normalize_phone( $phone );
 		$intl_phone = RLM_Helpers::phone_to_international( $phone );
 		$message    = trim( (string) $message );
@@ -682,7 +717,7 @@ class RLM_Campaigns {
 			if ( '' === $username || '' === $api_key ) {
 				return array( 'ok' => false, 'error' => __( 'BDWebs SMS username or password is missing.', 'royal-lead-manager' ), 'response' => '' );
 			}
-			$endpoint = trim( (string) RLM_Settings::get( 'sms_api_url', '' ) );
+			$endpoint = trim( (string) ( isset( $gw['api_url'] ) ? $gw['api_url'] : '' ) );
 			if ( '' === $endpoint || ! preg_match( '/^https:\/\//i', $endpoint ) ) {
 				return array( 'ok' => false, 'error' => __( 'BDWebs SMS requires an HTTPS API endpoint URL configured in Settings.', 'royal-lead-manager' ), 'response' => '' );
 			}
@@ -784,14 +819,14 @@ class RLM_Campaigns {
 		}
 
 		// Default: Generic HTTP API gateway with configurable parameter mapping.
-		$api_url   = trim( (string) RLM_Settings::get( 'sms_api_url', '' ) );
-		$method    = strtoupper( (string) RLM_Settings::get( 'sms_api_method', 'POST' ) );
-		$format    = strtolower( (string) RLM_Settings::get( 'sms_body_format', 'form' ) );
-		$p_key     = (string) RLM_Settings::get( 'sms_param_api_key', 'api_key' );
-		$p_sender  = (string) RLM_Settings::get( 'sms_param_sender_id', 'senderid' );
-		$p_to      = (string) RLM_Settings::get( 'sms_param_to', 'number' );
-		$p_message = (string) RLM_Settings::get( 'sms_param_message', 'message' );
-		$extra_raw = trim( (string) RLM_Settings::get( 'sms_extra_params', '' ) );
+		$api_url   = trim( (string) ( isset( $gw['api_url'] ) ? $gw['api_url'] : '' ) );
+		$method    = strtoupper( (string) ( isset( $gw['api_method'] ) ? $gw['api_method'] : 'POST' ) );
+		$format    = strtolower( (string) ( isset( $gw['body_format'] ) ? $gw['body_format'] : 'form' ) );
+		$p_key     = (string) ( isset( $gw['param_api_key'] ) ? $gw['param_api_key'] : 'api_key' );
+		$p_sender  = (string) ( isset( $gw['param_sender_id'] ) ? $gw['param_sender_id'] : 'senderid' );
+		$p_to      = (string) ( isset( $gw['param_to'] ) ? $gw['param_to'] : 'number' );
+		$p_message = (string) ( isset( $gw['param_message'] ) ? $gw['param_message'] : 'message' );
+		$extra_raw = trim( (string) ( isset( $gw['extra_params'] ) ? $gw['extra_params'] : '' ) );
 
 		if ( '' === $api_url || ! preg_match( '/^https?:\/\//i', $api_url ) ) {
 			return array(
@@ -947,29 +982,51 @@ class RLM_Campaigns {
 	 *
 	 * @return array{ok:bool,balance:string,error:string}
 	 */
-	public static function check_sms_balance() {
-		$provider = sanitize_key( (string) RLM_Settings::get( 'sms_provider', 'generic' ) );
-		$username = trim( (string) RLM_Settings::get( 'sms_username', '' ) );
-		$api_key  = trim( (string) RLM_Settings::get( 'sms_api_key', '' ) );
+	public static function check_sms_balance( $gateway_id = '' ) {
+		$gw = null;
+		if ( '' !== $gateway_id ) {
+			$gw = RLM_Settings::get_sms_gateway( $gateway_id );
+		} else {
+			$active = RLM_Settings::get_sms_gateways( true );
+			$gw     = ! empty( $active ) ? $active[0] : null;
+		}
+
+		if ( ! $gw ) {
+			return array(
+				'ok'         => false,
+				'balance'    => '',
+				'error'      => __( 'SMS gateway not found.', 'royal-lead-manager' ),
+				'gateway_id' => $gateway_id,
+			);
+		}
+
+		$gw_id    = isset( $gw['id'] ) ? (string) $gw['id'] : '';
+		$provider = sanitize_key( (string) ( isset( $gw['provider'] ) ? $gw['provider'] : 'generic' ) );
+		$username = trim( (string) ( isset( $gw['username'] ) ? $gw['username'] : '' ) );
+		$api_key  = trim( (string) ( isset( $gw['api_key'] ) ? $gw['api_key'] : '' ) );
+		$bal_url  = trim( (string) ( isset( $gw['balance_url'] ) ? $gw['balance_url'] : '' ) );
+		$p_key    = (string) ( isset( $gw['param_api_key'] ) ? $gw['param_api_key'] : 'api_key' );
 
 		if ( 'alpha' === $provider ) {
 			if ( '' === $api_key ) {
-				return array( 'ok' => false, 'balance' => '', 'error' => __( 'Alpha SMS API key is not configured.', 'royal-lead-manager' ) );
+				return array( 'ok' => false, 'balance' => '', 'error' => __( 'Alpha SMS API key is not configured.', 'royal-lead-manager' ), 'gateway_id' => $gw_id );
 			}
 			$response = wp_remote_get( add_query_arg( 'api_key', $api_key, 'https://api.sms.net.bd/user/balance/' ), array( 'timeout' => 15, 'sslverify' => true ) );
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message() );
+				return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message(), 'gateway_id' => $gw_id );
 			}
 			$json = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 			if ( is_array( $json ) && isset( $json['error'] ) && 0 === (int) $json['error'] && isset( $json['data']['balance'] ) ) {
-				return array( 'ok' => true, 'balance' => (string) $json['data']['balance'] . ' BDT', 'error' => '' );
+				$bal = (string) $json['data']['balance'];
+				RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
+				return array( 'ok' => true, 'balance' => $bal, 'error' => '', 'gateway_id' => $gw_id );
 			}
-			return array( 'ok' => false, 'balance' => '', 'error' => __( 'Could not read Alpha SMS balance.', 'royal-lead-manager' ) );
+			return array( 'ok' => false, 'balance' => '', 'error' => __( 'Could not read Alpha SMS balance.', 'royal-lead-manager' ), 'gateway_id' => $gw_id );
 		}
 
 		if ( 'mimsms' === $provider ) {
 			if ( '' === $username || '' === $api_key ) {
-				return array( 'ok' => false, 'balance' => '', 'error' => __( 'MimSMS username or API key is missing.', 'royal-lead-manager' ) );
+				return array( 'ok' => false, 'balance' => '', 'error' => __( 'MimSMS username or API key is missing.', 'royal-lead-manager' ), 'gateway_id' => $gw_id );
 			}
 			$response = wp_remote_post(
 				'https://api.mimsms.com/api/SmsSending/balanceCheck',
@@ -989,22 +1046,23 @@ class RLM_Campaigns {
 				)
 			);
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message() );
+				return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message(), 'gateway_id' => $gw_id );
 			}
 			$json = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 			if ( is_array( $json ) && isset( $json['statusCode'] ) && '200' === (string) $json['statusCode'] ) {
-				return array( 'ok' => true, 'balance' => (string) ( isset( $json['responseResult'] ) ? $json['responseResult'] : '0' ), 'error' => '' );
+				$bal = (string) ( isset( $json['responseResult'] ) ? $json['responseResult'] : '0' );
+				RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
+				return array( 'ok' => true, 'balance' => $bal, 'error' => '', 'gateway_id' => $gw_id );
 			}
-			return array( 'ok' => false, 'balance' => '', 'error' => __( 'Could not read MimSMS balance.', 'royal-lead-manager' ) );
+			return array( 'ok' => false, 'balance' => '', 'error' => __( 'Could not read MimSMS balance.', 'royal-lead-manager' ), 'gateway_id' => $gw_id );
 		}
 
 		if ( 'bdwebs' === $provider ) {
 			if ( '' === $username || '' === $api_key ) {
-				return array( 'ok' => false, 'balance' => '', 'error' => __( 'BDWebs SMS username or password is missing.', 'royal-lead-manager' ) );
+				return array( 'ok' => false, 'balance' => '', 'error' => __( 'BDWebs SMS username or password is missing.', 'royal-lead-manager' ), 'gateway_id' => $gw_id );
 			}
-			$bal_url = trim( (string) RLM_Settings::get( 'sms_balance_url', '' ) );
 			if ( '' === $bal_url || ! preg_match( '/^https:\/\//i', $bal_url ) ) {
-				return array( 'ok' => false, 'balance' => '', 'error' => __( 'BDWebs SMS balance check requires an HTTPS URL configured in Settings.', 'royal-lead-manager' ) );
+				return array( 'ok' => false, 'balance' => '', 'error' => __( 'BDWebs SMS balance check requires an HTTPS Balance Check URL.', 'royal-lead-manager' ), 'gateway_id' => $gw_id );
 			}
 			$response = wp_safe_remote_get(
 				add_query_arg(
@@ -1017,57 +1075,67 @@ class RLM_Campaigns {
 				array( 'timeout' => 20, 'sslverify' => true )
 			);
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message() );
+				return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message(), 'gateway_id' => $gw_id );
 			}
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$json = json_decode( $body, true );
 			if ( is_array( $json ) ) {
 				foreach ( array( 'balance', 'credit', 'Credits', 'credits' ) as $k ) {
 					if ( isset( $json[ $k ] ) && '' !== (string) $json[ $k ] ) {
-						return array( 'ok' => true, 'balance' => (string) $json[ $k ], 'error' => '' );
+						$bal = (string) $json[ $k ];
+						RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
+						return array( 'ok' => true, 'balance' => $bal, 'error' => '', 'gateway_id' => $gw_id );
 					}
 				}
 				if ( isset( $json['data']['balance'] ) ) {
-					return array( 'ok' => true, 'balance' => (string) $json['data']['balance'], 'error' => '' );
+					$bal = (string) $json['data']['balance'];
+					RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
+					return array( 'ok' => true, 'balance' => $bal, 'error' => '', 'gateway_id' => $gw_id );
 				}
 			}
 			if ( '' !== $body && ! preg_match( '/error|invalid|failed|unauthorized|forbidden|denied/i', $body ) ) {
-				return array( 'ok' => true, 'balance' => substr( wp_strip_all_tags( $body ), 0, 120 ), 'error' => '' );
+				$bal = substr( wp_strip_all_tags( $body ), 0, 120 );
+				RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
+				return array( 'ok' => true, 'balance' => $bal, 'error' => '', 'gateway_id' => $gw_id );
 			}
-			return array( 'ok' => false, 'balance' => '', 'error' => substr( wp_strip_all_tags( $body ), 0, 140 ) );
+			return array( 'ok' => false, 'balance' => '', 'error' => substr( wp_strip_all_tags( $body ), 0, 140 ), 'gateway_id' => $gw_id );
 		}
 
 		// Generic balance URL fallback.
-		$url = trim( (string) RLM_Settings::get( 'sms_balance_url', '' ) );
-		if ( '' === $url || ! preg_match( '/^https?:\/\//i', $url ) ) {
+		if ( '' === $bal_url || ! preg_match( '/^https?:\/\//i', $bal_url ) ) {
 			return array(
-				'ok'      => false,
-				'balance' => '',
-				'error'   => __( 'SMS balance check URL is not configured in Settings.', 'royal-lead-manager' ),
+				'ok'         => false,
+				'balance'    => '',
+				'error'      => __( 'SMS balance check URL is not configured for this gateway.', 'royal-lead-manager' ),
+				'gateway_id' => $gw_id,
 			);
 		}
 
-		$p_key = (string) RLM_Settings::get( 'sms_param_api_key', 'api_key' );
+		$url = $bal_url;
 		if ( '' !== $api_key && '' !== $p_key && false === strpos( $url, $p_key . '=' ) ) {
 			$url = add_query_arg( $p_key, $api_key, $url );
 		}
 
 		$response = wp_remote_get( $url, array( 'timeout' => 15, 'sslverify' => true ) );
 		if ( is_wp_error( $response ) ) {
-			return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message() );
+			return array( 'ok' => false, 'balance' => '', 'error' => $response->get_error_message(), 'gateway_id' => $gw_id );
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$body = trim( (string) wp_remote_retrieve_body( $response ) );
 
 		if ( $code < 200 || $code >= 300 ) {
-			return array( 'ok' => false, 'balance' => '', 'error' => sprintf( 'HTTP %d: %s', $code, substr( $body, 0, 140 ) ) );
+			return array( 'ok' => false, 'balance' => '', 'error' => sprintf( 'HTTP %d: %s', $code, substr( $body, 0, 140 ) ), 'gateway_id' => $gw_id );
 		}
 
+		$bal = substr( wp_strip_all_tags( $body ), 0, 200 );
+		RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
+
 		return array(
-			'ok'      => true,
-			'balance' => substr( wp_strip_all_tags( $body ), 0, 200 ),
-			'error'   => '',
+			'ok'         => true,
+			'balance'    => $bal,
+			'error'      => '',
+			'gateway_id' => $gw_id,
 		);
 	}
 }

@@ -1901,6 +1901,146 @@ body.rlm-drawer-open #wpcontent::-webkit-scrollbar {
 	align-self: flex-start;
 }
 
+/* Multi SMS APIs Table (eSMS style) */
+.rlm-sms-apis-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin: 8px 0 14px;
+}
+
+.rlm-sms-apis-title {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 18px;
+	font-weight: 700;
+	color: var(--rlm-text);
+}
+
+.rlm-sms-apis-title .dashicons {
+	color: #4f46e5;
+}
+
+.rlm-sms-apis-subtitle {
+	margin: 3px 0 0;
+	font-size: 13px;
+	color: var(--rlm-muted);
+}
+
+.rlm-sms-apis-table-wrap {
+	border: 1px solid var(--rlm-border);
+	border-radius: var(--rlm-radius-sm);
+	background: #fff;
+}
+
+.rlm-sms-apis-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.rlm-sms-apis-table thead th {
+	background: #f8fafc;
+	color: #64748b;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--rlm-border);
+	text-align: left;
+}
+
+.rlm-sms-apis-table tbody td {
+	padding: 14px;
+	border-bottom: 1px solid #f1f5f9;
+	vertical-align: middle;
+	font-size: 13px;
+	color: var(--rlm-text);
+}
+
+.rlm-sms-apis-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.rlm-sms-priority-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 34px;
+	height: 30px;
+	padding: 0 10px;
+	border-radius: 9px;
+	background: #eef2ff;
+	color: #4f46e5;
+	font-weight: 700;
+	font-size: 13px;
+}
+
+.rlm-sms-gw-name {
+	font-weight: 700;
+	color: var(--rlm-text);
+	line-height: 1.3;
+}
+
+.rlm-sms-gw-meta {
+	font-size: 11.5px;
+	color: var(--rlm-muted);
+	margin-top: 2px;
+}
+
+.rlm-sms-gw-url {
+	font-size: 12.5px;
+	color: #475569;
+	word-break: break-all;
+}
+
+.rlm-sms-balance-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 5px 12px;
+	border-radius: 999px;
+	border: 1px solid #bbf7d0;
+	background: #ecfdf5;
+	color: #059669;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.rlm-sms-balance-pill:hover {
+	background: #d1fae5;
+	border-color: #86efac;
+}
+
+.rlm-sms-balance-pill:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+
+.rlm-sms-balance-pill .dashicons {
+	font-size: 14px;
+	width: 14px;
+	height: 14px;
+}
+
+.rlm-sms-status-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.rlm-sms-status-pill .dashicons {
+	font-size: 14px;
+	width: 14px;
+	height: 14px;
+}
+
 /* Assignable Users Picker (Settings) */
 .rlm-user-picker-field {
 	gap: 8px;
