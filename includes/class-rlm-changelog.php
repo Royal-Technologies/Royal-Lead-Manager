@@ -22,6 +22,16 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.26',
+				'date'    => '2026-12-26',
+				'changes' => array(
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Aligned the first and last date labels on the Last 30 Days Activity chart so they are no longer clipped at the left and right edges.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.25.3',
 				'date'    => '2026-12-25',
 				'changes' => array(
