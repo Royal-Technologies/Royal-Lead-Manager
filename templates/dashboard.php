@@ -155,8 +155,11 @@ $show_onboarding = ( (int) $stats['total'] === 0 && ! get_user_meta( get_current
 				<line x1="0" y1="100" x2="600" y2="100" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4 4" />
 				<line x1="0" y1="50" x2="600" y2="50" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4 4" />
 				<?php
-				$bar_slot = 600 / max( 1, count( $chart_data ) );
-				$bar_w    = max( 4, $bar_slot - 5 );
+				$chart_count = count( $chart_data );
+				$last_idx    = $chart_count - 1;
+				$mid_idx     = (int) floor( $last_idx / 2 );
+				$bar_slot    = 600 / max( 1, $chart_count );
+				$bar_w       = max( 4, $bar_slot - 5 );
 				foreach ( $chart_data as $idx => $pt ) :
 					$cnt = (int) $pt['count'];
 					$h   = $cnt > 0 ? max( 6, round( ( $cnt / $max_act ) * 130 ) ) : 2;
@@ -167,8 +170,20 @@ $show_onboarding = ( (int) $stats['total'] === 0 && ! get_user_meta( get_current
 					<rect x="<?php echo esc_attr( (string) $x ); ?>" y="<?php echo esc_attr( (string) $y ); ?>" width="<?php echo esc_attr( (string) $bar_w ); ?>" height="<?php echo esc_attr( (string) $h ); ?>" rx="3" fill="<?php echo esc_attr( $fil ); ?>">
 						<title><?php echo esc_html( $pt['label'] . ': ' . $cnt ); ?></title>
 					</rect>
-					<?php if ( 0 === $idx || 14 === $idx || 29 === $idx ) : ?>
-						<text x="<?php echo esc_attr( (string) ( $x + ( $bar_w / 2 ) ) ); ?>" y="170" text-anchor="middle" font-size="10" fill="#64748b"><?php echo esc_html( $pt['label'] ); ?></text>
+					<?php if ( 0 === $idx || $mid_idx === $idx || $last_idx === $idx ) : ?>
+						<?php
+						if ( 0 === $idx ) {
+							$lbl_x      = $x;
+							$lbl_anchor = 'start';
+						} elseif ( $last_idx === $idx ) {
+							$lbl_x      = $x + $bar_w;
+							$lbl_anchor = 'end';
+						} else {
+							$lbl_x      = $x + ( $bar_w / 2 );
+							$lbl_anchor = 'middle';
+						}
+						?>
+						<text x="<?php echo esc_attr( (string) $lbl_x ); ?>" y="170" text-anchor="<?php echo esc_attr( $lbl_anchor ); ?>" font-size="10" fill="#64748b"><?php echo esc_html( $pt['label'] ); ?></text>
 					<?php endif; ?>
 				<?php endforeach; ?>
 			</svg>
