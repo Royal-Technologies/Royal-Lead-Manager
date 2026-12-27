@@ -790,15 +790,9 @@ class RLM_Admin {
 		$saved  = RLM_Settings::save_sms_gateway( $raw );
 		$list   = array_map( array( 'RLM_Settings', 'format_sms_gateway_for_ui' ), RLM_Settings::get_sms_gateways( false ) );
 
-		RLM_DB::log_activity(
-			0,
-			'audit',
-			sprintf(
-				/* translators: 1: action (added/updated), 2: gateway name */
-				__( 'SMS gateway %1$s: %2$s', 'royal-lead-manager' ),
-				$is_new ? __( 'added', 'royal-lead-manager' ) : __( 'updated', 'royal-lead-manager' ),
-				$saved['name']
-			)
+		RLM_Helpers::audit(
+			$is_new ? 'sms_gateway_added' : 'sms_gateway_updated',
+			$saved['name']
 		);
 
 		wp_send_json_success(
@@ -815,13 +809,14 @@ class RLM_Admin {
 	 */
 	public static function ajax_sms_gateway_delete() {
 		self::verify_ajax( true );
-		$id = isset( $_POST['id'] ) ? sanitize_key( wp_unslash( $_POST['id'] ) ) : '';
+		$id       = isset( $_POST['id'] ) ? sanitize_key( wp_unslash( $_POST['id'] ) ) : '';
+		$existing = '' !== $id ? RLM_Settings::get_sms_gateway( $id ) : null;
 		if ( '' === $id || ! RLM_Settings::delete_sms_gateway( $id ) ) {
 			wp_send_json_error( array( 'message' => __( 'SMS gateway not found.', 'royal-lead-manager' ) ), 404 );
 		}
 
 		$list = array_map( array( 'RLM_Settings', 'format_sms_gateway_for_ui' ), RLM_Settings::get_sms_gateways( false ) );
-		RLM_DB::log_activity( 0, 'audit', __( 'SMS gateway deleted.', 'royal-lead-manager' ) );
+		RLM_Helpers::audit( 'sms_gateway_deleted', $existing && ! empty( $existing['name'] ) ? $existing['name'] : $id );
 
 		wp_send_json_success(
 			array(

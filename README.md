@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Royal-Technologies/Royal-Lead-Manager"><img src="https://img.shields.io/badge/version-26.12.25.1-blue.svg" alt="Version"></a>
+  <a href="https://github.com/Royal-Technologies/Royal-Lead-Manager"><img src="https://img.shields.io/badge/version-26.12.27-blue.svg" alt="Version"></a>
   <img src="https://img.shields.io/badge/Price-100%25%20Free%20Forever-brightgreen.svg" alt="100% Free">
   <a href="https://www.gnu.org/licenses/gpl-2.0.html"><img src="https://img.shields.io/badge/license-GPL--2.0%2B-green.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/WordPress-6.0%2B-blue.svg" alt="WordPress">

@@ -48,6 +48,21 @@
 		});
 	}
 
+	function ajaxErrorMessage(jqXHR, fallback) {
+		if (jqXHR && jqXHR.responseJSON && jqXHR.responseJSON.data && jqXHR.responseJSON.data.message) {
+			return jqXHR.responseJSON.data.message;
+		}
+		if (jqXHR && jqXHR.responseText) {
+			try {
+				var parsed = JSON.parse(jqXHR.responseText);
+				if (parsed && parsed.data && parsed.data.message) {
+					return parsed.data.message;
+				}
+			} catch (e) {}
+		}
+		return fallback || 'Request failed.';
+	}
+
 	// =========================================================================
 	// Right Slide-Over Drawer Modal Engine
 	// - Slides in from the right
@@ -465,6 +480,9 @@
 						}
 					});
 				}
+				if (tabId === 'sms') {
+					autoFetchSmsBalances($panels.filter('[data-panel="sms"]'));
+				}
 			}
 
 			$tabs.off('click.rlmSubTab').on('click.rlmSubTab', function () {
@@ -526,6 +544,46 @@
 		$('#rlm-sms-gw-form .rlm-sms-tx-wrap').toggle(p === 'mimsms');
 		$('#rlm-sms-gw-form .rlm-sms-generic-only').toggle(p === 'generic');
 		$('#rlm-sms-gw-form .rlm-sms-generic-field').toggle(p === 'generic' || p === 'bdwebs');
+
+		var isBdwebs = (p === 'bdwebs');
+		var isMimsms = (p === 'mimsms');
+		$('#rlm-gw-username-label').text(isBdwebs ? 'API Username' : (isMimsms ? 'Username (Account Email)' : 'Username / Account Email'));
+		$('#rlm-gw-api-key-label').text(isBdwebs ? 'API Password' : (isMimsms ? 'API Key' : 'API Key / Token / Password'));
+		$('#rlm-gw-api-url').attr('placeholder', isBdwebs ? 'Default: http://63.142.254.221/api/v1/campaigns/sendsms/plain' : 'https://api.example.com/sms/send');
+		$('#rlm-gw-balance-url').attr('placeholder', isBdwebs ? 'Default: http://63.142.254.221/balance' : 'https://api.example.com/balance');
+		$('#rlm-gw-api-url-help').toggle(isBdwebs);
+		$('#rlm-gw-balance-url-help').toggle(isBdwebs);
+	}
+
+	function autoFetchSmsBalances($scope, force) {
+		var $root = ($scope && $scope.length) ? $scope : $('#rlm-sms-gateways-tbody');
+		if (!$root.length) return;
+		$root.find('.rlm-js-sms-gw-balance[data-auto-balance="1"]').each(function () {
+			var $btn = $(this);
+			if (!force && $btn.data('rlmBalanceLoaded')) return;
+			var id = $btn.data('gateway-id');
+			if (!id) return;
+			$btn.data('rlmBalanceLoaded', true);
+			var $val = $btn.find('.rlm-sms-balance-val');
+			var prev = $val.text();
+			$btn.prop('disabled', true);
+			$val.text('...');
+			ajaxPost({ action: 'rlm_sms_balance', gateway_id: id }).done(function (resp) {
+				if (resp && resp.success && resp.data && typeof resp.data.balance !== 'undefined') {
+					$val.text(resp.data.balance);
+					$btn.attr('title', 'Click to refresh live balance');
+				} else {
+					var err = (resp && resp.data && resp.data.message) ? resp.data.message : 'Could not fetch balance.';
+					$val.text(prev || 'Check');
+					$btn.attr('title', err);
+				}
+			}).fail(function (jqXHR) {
+				$val.text(prev || 'Check');
+				$btn.attr('title', ajaxErrorMessage(jqXHR, 'Could not fetch balance.'));
+			}).always(function () {
+				$btn.prop('disabled', false);
+			});
+		});
 	}
 
 	function escHtml(str) {
@@ -549,6 +607,13 @@
 		list.forEach(function (gw) {
 			var endpoint = gw.api_url ? gw.api_url : (gw.username ? gw.username : '—');
 			var bal = gw.last_balance ? gw.last_balance : 'Check';
+			var supportsBalance = (typeof gw.supports_balance !== 'undefined')
+				? !!gw.supports_balance
+				: (gw.provider === 'alpha' || gw.provider === 'mimsms' || gw.provider === 'bdwebs' || !!gw.balance_url);
+			var balanceHtml = supportsBalance
+				? '<button type="button" class="rlm-sms-balance-pill rlm-js-sms-gw-balance" data-gateway-id="' + escHtml(gw.id) + '" data-auto-balance="1" title="Click to refresh live balance">' +
+					'<span class="dashicons dashicons-money-alt"></span><span class="rlm-sms-balance-val">' + escHtml(bal) + '</span></button>'
+				: '<span class="rlm-muted">&mdash;</span>';
 			var statusHtml = gw.status
 				? '<span class="rlm-badge rlm-badge-success rlm-sms-status-pill"><span class="dashicons dashicons-yes-alt"></span> Active</span>'
 				: '<span class="rlm-badge rlm-badge-neutral rlm-sms-status-pill">Inactive</span>';
@@ -557,8 +622,7 @@
 				'<td><span class="rlm-sms-priority-badge">' + escHtml(gw.priority) + '</span></td>' +
 				'<td><div class="rlm-sms-gw-name">' + escHtml(gw.name) + '</div><div class="rlm-sms-gw-meta">' + escHtml(gw.added_ago || '') + '</div></td>' +
 				'<td class="rlm-sms-gw-url">' + escHtml(endpoint) + '</td>' +
-				'<td><button type="button" class="rlm-sms-balance-pill rlm-js-sms-gw-balance" data-gateway-id="' + escHtml(gw.id) + '" title="Click to refresh live balance">' +
-					'<span class="dashicons dashicons-money-alt"></span><span class="rlm-sms-balance-val">' + escHtml(bal) + '</span></button></td>' +
+				'<td>' + balanceHtml + '</td>' +
 				'<td>' + statusHtml + '</td>' +
 				'<td style="text-align:right;"><div class="rlm-btn-group" style="justify-content:flex-end;">' +
 					'<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-outline rlm-js-open-sms-gw-edit" data-gateway="' + payload + '">' +
@@ -569,6 +633,7 @@
 			'</tr>';
 		});
 		$tbody.html(html);
+		autoFetchSmsBalances($tbody, true);
 	}
 
 	function resetSmsGwDrawer(gw) {
@@ -1357,6 +1422,8 @@
 			} else {
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || '');
 			}
+		}).fail(function (jqXHR) {
+			modal('error', i18n.errorTitle, ajaxErrorMessage(jqXHR, 'Balance check failed.'));
 		}).always(function () {
 			$btn.prop('disabled', false);
 		});
@@ -1454,8 +1521,8 @@
 			} else {
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Could not save gateway.');
 			}
-		}).fail(function () {
-			modal('error', i18n.errorTitle, 'Request failed.');
+		}).fail(function (jqXHR) {
+			modal('error', i18n.errorTitle, ajaxErrorMessage(jqXHR, 'Request failed.'));
 		}).always(function () {
 			$btn.prop('disabled', false);
 		});
@@ -1481,6 +1548,8 @@
 				} else {
 					modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Delete failed.');
 				}
+			}).fail(function (jqXHR) {
+				modal('error', i18n.errorTitle, ajaxErrorMessage(jqXHR, 'Delete failed.'));
 			});
 		});
 	});
@@ -1496,14 +1565,15 @@
 			if (resp.success) {
 				invalidateViewCache();
 				$val.text(resp.data.balance);
+				$btn.attr('title', 'Click to refresh live balance');
 				toast('success', 'Balance updated');
 			} else {
 				$val.text(prev);
 				modal('error', i18n.errorTitle, (resp.data && resp.data.message) || 'Could not fetch balance.');
 			}
-		}).fail(function () {
+		}).fail(function (jqXHR) {
 			$val.text(prev);
-			modal('error', i18n.errorTitle, 'Balance check failed.');
+			modal('error', i18n.errorTitle, ajaxErrorMessage(jqXHR, 'Balance check failed.'));
 		}).always(function () {
 			$btn.prop('disabled', false);
 		});

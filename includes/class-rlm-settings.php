@@ -597,6 +597,20 @@ class RLM_Settings {
 	}
 
 	/**
+	 * Determine whether a gateway supports live balance queries.
+	 *
+	 * @param array $gw Gateway record.
+	 * @return bool
+	 */
+	public static function sms_gateway_supports_balance( $gw ) {
+		$provider = isset( $gw['provider'] ) ? sanitize_key( (string) $gw['provider'] ) : 'generic';
+		if ( in_array( $provider, array( 'alpha', 'mimsms', 'bdwebs' ), true ) ) {
+			return true;
+		}
+		return ! empty( $gw['balance_url'] );
+	}
+
+	/**
 	 * Prepare a gateway record for safe frontend JSON (masks API key).
 	 *
 	 * @param array $gw Gateway record.
@@ -634,6 +648,7 @@ class RLM_Settings {
 			'param_message'    => (string) ( isset( $gw['param_message'] ) ? $gw['param_message'] : 'message' ),
 			'extra_params'     => (string) ( isset( $gw['extra_params'] ) ? $gw['extra_params'] : '' ),
 			'last_balance'     => (string) ( isset( $gw['last_balance'] ) ? $gw['last_balance'] : '' ),
+			'supports_balance' => self::sms_gateway_supports_balance( $gw ),
 			'added_ago'        => $added_ago,
 		);
 	}

@@ -263,15 +263,20 @@ $wp_role_names       = $wp_roles_obj ? $wp_roles_obj->get_names() : array();
 											</td>
 											<td class="rlm-sms-gw-url"><?php echo esc_html( $gw_endpoint ); ?></td>
 											<td>
-												<button
-													type="button"
-													class="rlm-sms-balance-pill rlm-js-sms-gw-balance"
-													data-gateway-id="<?php echo esc_attr( $gw['id'] ); ?>"
-													title="<?php esc_attr_e( 'Click to refresh live balance', 'royal-lead-manager' ); ?>"
-												>
-													<span class="dashicons dashicons-money-alt"></span>
-													<span class="rlm-sms-balance-val"><?php echo esc_html( $gw_balance ); ?></span>
-												</button>
+												<?php if ( ! empty( $gw['supports_balance'] ) ) : ?>
+													<button
+														type="button"
+														class="rlm-sms-balance-pill rlm-js-sms-gw-balance"
+														data-gateway-id="<?php echo esc_attr( $gw['id'] ); ?>"
+														data-auto-balance="1"
+														title="<?php esc_attr_e( 'Click to refresh live balance', 'royal-lead-manager' ); ?>"
+													>
+														<span class="dashicons dashicons-money-alt"></span>
+														<span class="rlm-sms-balance-val"><?php echo esc_html( $gw_balance ); ?></span>
+													</button>
+												<?php else : ?>
+													<span class="rlm-muted">&mdash;</span>
+												<?php endif; ?>
 											</td>
 											<td>
 												<?php if ( ! empty( $gw['status'] ) ) : ?>
@@ -542,12 +547,12 @@ $wp_role_names       = $wp_roles_obj ? $wp_roles_obj->get_names() : array();
 					</div>
 
 					<div class="rlm-field rlm-sms-username-wrap">
-						<label for="rlm-gw-username"><?php esc_html_e( 'Username / Account Email', 'royal-lead-manager' ); ?></label>
+						<label for="rlm-gw-username" id="rlm-gw-username-label"><?php esc_html_e( 'Username / Account Email', 'royal-lead-manager' ); ?></label>
 						<input type="text" id="rlm-gw-username" name="username" class="rlm-input" />
 					</div>
 
 					<div class="rlm-field">
-						<label for="rlm-gw-api-key"><?php esc_html_e( 'API Key / Token / Password', 'royal-lead-manager' ); ?></label>
+						<label for="rlm-gw-api-key" id="rlm-gw-api-key-label"><?php esc_html_e( 'API Key / Token / Password', 'royal-lead-manager' ); ?></label>
 						<input type="password" id="rlm-gw-api-key" name="api_key" value="" class="rlm-input" autocomplete="new-password" />
 						<label class="rlm-checkbox-label rlm-help" id="rlm-gw-clear-key-wrap" style="display:none;">
 							<input type="checkbox" name="api_key_clear" id="rlm-gw-api-key-clear" value="1" />
@@ -556,7 +561,7 @@ $wp_role_names       = $wp_roles_obj ? $wp_roles_obj->get_names() : array();
 					</div>
 
 					<div class="rlm-field">
-						<label for="rlm-gw-sender-id"><?php esc_html_e( 'Approved Sender ID / Masking', 'royal-lead-manager' ); ?></label>
+						<label for="rlm-gw-sender-id" id="rlm-gw-sender-label"><?php esc_html_e( 'Approved Sender ID / Masking', 'royal-lead-manager' ); ?></label>
 						<input type="text" id="rlm-gw-sender-id" name="sender_id" class="rlm-input" />
 					</div>
 
@@ -577,11 +582,13 @@ $wp_role_names       = $wp_roles_obj ? $wp_roles_obj->get_names() : array();
 					<div class="rlm-field rlm-sms-generic-field">
 						<label for="rlm-gw-api-url"><?php esc_html_e( 'API Endpoint URL', 'royal-lead-manager' ); ?></label>
 						<input type="url" id="rlm-gw-api-url" name="api_url" class="rlm-input" placeholder="https://api.example.com/sms/send" />
+						<small class="rlm-help" id="rlm-gw-api-url-help" style="display:none;"><?php esc_html_e( 'Optional — leave blank to use the built-in BDWebs SMS endpoint.', 'royal-lead-manager' ); ?></small>
 					</div>
 
 					<div class="rlm-field rlm-sms-generic-field">
 						<label for="rlm-gw-balance-url"><?php esc_html_e( 'Balance Check URL', 'royal-lead-manager' ); ?></label>
 						<input type="url" id="rlm-gw-balance-url" name="balance_url" class="rlm-input" placeholder="https://api.example.com/balance" />
+						<small class="rlm-help" id="rlm-gw-balance-url-help" style="display:none;"><?php esc_html_e( 'Optional — leave blank to use the built-in BDWebs balance endpoint.', 'royal-lead-manager' ); ?></small>
 					</div>
 
 					<div class="rlm-field rlm-sms-generic-only">

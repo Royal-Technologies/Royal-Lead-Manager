@@ -22,6 +22,24 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.27',
+				'date'    => '2026-12-27',
+				'changes' => array(
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Fixed a fatal error when saving, updating, or deleting SMS API gateways in Settings (replaced undefined RLM_DB::log_activity call with RLM_Helpers::audit).', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Restored eSMS-compatible built-in BDWebs SMS send and balance endpoints so BDWebs SMS works out of the box with just username and password, matching eSMS.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Improvement',
+						'text' => __( 'Auto-fetched formatted live balances in the SMS APIs table, clarified BDWebs/MimSMS drawer labels and optional URL hints, and surfaced server error details on AJAX failures.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.26',
 				'date'    => '2026-12-26',
 				'changes' => array(

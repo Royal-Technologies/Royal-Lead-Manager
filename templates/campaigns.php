@@ -20,10 +20,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$rlm_statuses = RLM_Settings::get_statuses();
-$rlm_types    = RLM_Settings::get_lead_types();
-$admin_email  = get_option( 'admin_email', '' );
-$sms_price    = (float) RLM_Settings::get( 'sms_price', 0 );
+$rlm_statuses      = RLM_Settings::get_statuses();
+$rlm_types         = RLM_Settings::get_lead_types();
+$admin_email       = get_option( 'admin_email', '' );
+$sms_price         = RLM_Settings::get_effective_sms_price();
+$active_sms_gws    = RLM_Settings::get_sms_gateways( true );
+$primary_sms_label = ! empty( $active_sms_gws )
+	? $active_sms_gws[0]['name'] . ( count( $active_sms_gws ) > 1 ? sprintf( ' (+%d %s)', count( $active_sms_gws ) - 1, __( 'fallback', 'royal-lead-manager' ) ) : '' )
+	: strtoupper( (string) RLM_Settings::get( 'sms_provider', 'generic' ) );
 ?>
 
 <?php if ( $view_campaign ) : ?>
@@ -288,7 +292,7 @@ $sms_price    = (float) RLM_Settings::get( 'sms_price', 0 );
 					<div class="rlm-drawer-body">
 						<div class="rlm-bulk-bar">
 							<span class="rlm-badge rlm-badge-soft">
-								<?php printf( esc_html__( 'Provider: %s', 'royal-lead-manager' ), esc_html( strtoupper( (string) RLM_Settings::get( 'sms_provider', 'generic' ) ) ) ); ?>
+								<?php printf( esc_html__( 'Provider: %s', 'royal-lead-manager' ), esc_html( $primary_sms_label ) ); ?>
 							</span>
 							<button type="button" class="rlm-btn rlm-btn-outline rlm-js-sms-balance">
 								<span class="dashicons dashicons-money-alt"></span> <?php esc_html_e( 'Check SMS Balance', 'royal-lead-manager' ); ?>
