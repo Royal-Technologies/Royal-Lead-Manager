@@ -391,6 +391,34 @@ class RLM_Admin {
 				wp_safe_redirect( RLM_Helpers::admin_url( 'settings' ) . '#' . $tab );
 				exit;
 
+			case 'repair_fake_sms_logs':
+				if ( ! current_user_can( 'manage_options' ) ) {
+					wp_die( esc_html__( 'Administrator permission is required to repair SMS logs.', 'royal-lead-manager' ), 403 );
+				}
+				check_admin_referer( 'rlm_repair_fake_sms_logs' );
+				$mode  = isset( $_POST['repair_mode'] ) && 'delete' === sanitize_key( wp_unslash( $_POST['repair_mode'] ) ) ? 'delete' : 'mark_failed';
+				$stats = RLM_Campaigns::repair_fake_sms_logs( $mode );
+				if ( 'delete' === $mode ) {
+					$msg = sprintf(
+						/* translators: 1: logs deleted, 2: activity notes updated, 3: leads updated */
+						__( 'Deleted %1$d legacy fake SMS log(s), corrected %2$d activity note(s), and recalculated last_contact for %3$d lead(s).', 'royal-lead-manager' ),
+						$stats['logs_deleted'],
+						$stats['activities_updated'],
+						$stats['leads_updated']
+					);
+				} else {
+					$msg = sprintf(
+						/* translators: 1: logs marked failed, 2: activity notes updated, 3: leads updated */
+						__( 'Marked %1$d legacy fake SMS log(s) as failed, corrected %2$d activity note(s), and recalculated last_contact for %3$d lead(s).', 'royal-lead-manager' ),
+						$stats['logs_updated'],
+						$stats['activities_updated'],
+						$stats['leads_updated']
+					);
+				}
+				self::set_flash( 'success', $msg, __( 'SMS Logs Repaired', 'royal-lead-manager' ) );
+				wp_safe_redirect( RLM_Helpers::admin_url( 'campaigns', array( 'tab' => 'sms_logs' ) ) );
+				exit;
+
 			case 'create_campaign':
 				check_admin_referer( 'rlm_create_campaign' );
 				$res = RLM_Campaigns::create( wp_unslash( $_POST ) );
@@ -1098,6 +1126,7 @@ class RLM_Admin {
 						'current_page' => 'dashboard',
 						'page_title'   => __( 'Dashboard', 'royal-lead-manager' ),
 						'stats'        => $stats,
+						'sms_stats'    => RLM_Campaigns::get_sms_log_stats(),
 						'due_leads'    => $followups['items'],
 					),
 				);
@@ -1245,21 +1274,69 @@ class RLM_Admin {
 				$view_id     = isset( $query['view'] ) ? absint( $query['view'] ) : 0;
 				$campaign    = $view_id > 0 ? RLM_Campaigns::get( $view_id ) : null;
 				$queue_items = $campaign ? RLM_Queue::get_campaign_items( $view_id, 200 ) : array();
+				$active_tab  = isset( $query['tab'] ) ? sanitize_key( $query['tab'] ) : 'campaigns';
+				if ( ! in_array( $active_tab, array( 'campaigns', 'sms_logs' ), true ) ) {
+					$active_tab = 'campaigns';
+				}
+				if ( $campaign ) {
+					$active_tab = 'campaigns';
+				}
+
+				$sms_stats            = RLM_Campaigns::get_sms_log_stats();
+				$legacy_fake_sms_cnt  = 0;
+				$sms_categories       = array();
+				$sms_logs             = array();
+				$sms_logs_total       = 0;
+				$sms_filters          = array(
+					'status'    => isset( $query['sms_status'] ) ? sanitize_key( $query['sms_status'] ) : '',
+					'source'    => isset( $query['sms_source'] ) ? sanitize_key( $query['sms_source'] ) : '',
+					'category'  => isset( $query['sms_category'] ) ? sanitize_text_field( $query['sms_category'] ) : '',
+					'date_from' => isset( $query['sms_from'] ) ? RLM_Helpers::sanitize_date( $query['sms_from'] ) : '',
+					'date_to'   => isset( $query['sms_to'] ) ? RLM_Helpers::sanitize_date( $query['sms_to'] ) : '',
+					'phone'     => isset( $query['sms_phone'] ) ? sanitize_text_field( $query['sms_phone'] ) : '',
+				);
+
+				if ( 'sms_logs' === $active_tab ) {
+					$legacy_fake_sms_cnt = RLM_Campaigns::count_legacy_fake_sms_logs();
+					$sms_categories      = RLM_Campaigns::distinct_sms_log_categories();
+					$log_res        = RLM_Campaigns::query_sms_logs(
+						array(
+							'per_page'        => 500,
+							'page'            => 1,
+							'status'          => $sms_filters['status'],
+							'source'          => $sms_filters['source'],
+							'category'        => $sms_filters['category'],
+							'date_from'       => $sms_filters['date_from'],
+							'date_to'         => $sms_filters['date_to'],
+							'phone'           => $sms_filters['phone'],
+							'include_details' => true,
+						)
+					);
+					$sms_logs       = $log_res['items'];
+					$sms_logs_total = $log_res['total'];
+				}
 
 				return array(
 					'view' => 'campaigns',
 					'vars' => array(
-						'current_page'    => 'campaigns',
-						'page_title'      => __( 'Email & SMS Campaigns', 'royal-lead-manager' ),
-						'email_enabled'   => RLM_Campaigns::is_email_enabled(),
-						'sms_enabled'     => RLM_Campaigns::is_sms_enabled(),
-						'campaigns'       => RLM_Campaigns::get_all(),
-						'email_templates' => RLM_Templates::get_all( 'email' ),
-						'sms_templates'   => RLM_Templates::get_all( 'sms' ),
-						'areas'           => RLM_Leads::distinct_values( 'area' ),
-						'products'        => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
-						'view_campaign'   => $campaign,
-						'queue_items'     => $queue_items,
+						'current_page'          => 'campaigns',
+						'page_title'            => 'sms_logs' === $active_tab ? __( 'SMS Logs', 'royal-lead-manager' ) : __( 'Email & SMS Campaigns', 'royal-lead-manager' ),
+						'active_tab'            => $active_tab,
+						'email_enabled'         => RLM_Campaigns::is_email_enabled(),
+						'sms_enabled'           => RLM_Campaigns::is_sms_enabled(),
+						'campaigns'             => RLM_Campaigns::get_all(),
+						'email_templates'       => RLM_Templates::get_all( 'email' ),
+						'sms_templates'         => RLM_Templates::get_all( 'sms' ),
+						'areas'                 => RLM_Leads::distinct_values( 'area' ),
+						'products'              => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
+						'view_campaign'         => $campaign,
+						'queue_items'           => $queue_items,
+						'sms_stats'             => $sms_stats,
+						'legacy_fake_sms_count' => $legacy_fake_sms_cnt,
+						'sms_filters'           => $sms_filters,
+						'sms_logs'              => $sms_logs,
+						'sms_logs_total'        => $sms_logs_total,
+						'sms_categories'        => $sms_categories,
 					),
 				);
 
@@ -1313,7 +1390,7 @@ class RLM_Admin {
 		if ( isset( $_POST['query'] ) && is_array( $_POST['query'] ) ) {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			$raw_query = wp_unslash( $_POST['query'] );
-			$allowed   = array( 'action', 'id', 's', 'type', 'product', 'status', 'whatsapp_status', 'area', 'tag', 'min_score', 'orderby', 'order', 'paged', 'filter', 'edit', 'step', 'view' );
+			$allowed   = array( 'action', 'id', 's', 'type', 'product', 'status', 'whatsapp_status', 'area', 'tag', 'min_score', 'orderby', 'order', 'paged', 'filter', 'edit', 'step', 'view', 'tab', 'sms_status', 'sms_source', 'sms_category', 'sms_from', 'sms_to', 'sms_phone' );
 			foreach ( $allowed as $key ) {
 				if ( isset( $raw_query[ $key ] ) && is_scalar( $raw_query[ $key ] ) ) {
 					$query[ $key ] = (string) $raw_query[ $key ];

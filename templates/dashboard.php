@@ -5,6 +5,7 @@
  * @package Royal_Lead_Manager
  *
  * @var array   $stats
+ * @var array   $sms_stats
  * @var array[] $due_leads
  */
 
@@ -130,6 +131,98 @@ $show_onboarding = ( (int) $stats['total'] === 0 && ! get_user_meta( get_current
 		</a>
 	<?php endforeach; ?>
 </div>
+
+<?php
+$sms_overview = isset( $sms_stats ) && is_array( $sms_stats )
+	? $sms_stats
+	: array(
+		'total'        => 0,
+		'sent'         => 0,
+		'failed'       => 0,
+		'sent_today'   => 0,
+		'failed_today' => 0,
+		'parts_sent'   => 0,
+		'parts_today'  => 0,
+	);
+$sms_log_url = RLM_Helpers::admin_url( 'campaigns', array( 'tab' => 'sms_logs' ) );
+?>
+<section class="rlm-card">
+	<div class="rlm-card-header">
+		<div>
+			<h2><?php esc_html_e( 'SMS Delivery Overview', 'royal-lead-manager' ); ?></h2>
+			<p class="rlm-muted"><?php esc_html_e( 'Combined log summary for Campaign and REST API SMS dispatches.', 'royal-lead-manager' ); ?></p>
+		</div>
+		<a href="<?php echo esc_url( $sms_log_url ); ?>" class="rlm-btn rlm-btn-outline rlm-btn-sm">
+			<span class="dashicons dashicons-list-view"></span> <?php esc_html_e( 'View SMS Logs', 'royal-lead-manager' ); ?> &rarr;
+		</a>
+	</div>
+	<div class="rlm-kpi-grid" style="margin-bottom:0;">
+		<a href="<?php echo esc_url( add_query_arg( array( 'sms_status' => 'sent', 'sms_from' => $today, 'sms_to' => $today ), $sms_log_url ) ); ?>" class="rlm-kpi-card rlm-tone-emerald">
+			<div class="rlm-kpi-head">
+				<span class="rlm-kpi-label"><?php esc_html_e( 'SMS Sent Today', 'royal-lead-manager' ); ?></span>
+				<span class="rlm-kpi-icon"><span class="dashicons dashicons-smartphone"></span></span>
+			</div>
+			<div class="rlm-kpi-value"><?php echo esc_html( (string) $sms_overview['sent_today'] ); ?></div>
+			<div class="rlm-kpi-sub">
+				<?php
+				printf(
+					/* translators: %d: failed SMS count today */
+					esc_html__( '%d failed today', 'royal-lead-manager' ),
+					(int) $sms_overview['failed_today']
+				);
+				?>
+			</div>
+		</a>
+		<a href="<?php echo esc_url( add_query_arg( 'sms_status', 'sent', $sms_log_url ) ); ?>" class="rlm-kpi-card rlm-tone-blue">
+			<div class="rlm-kpi-head">
+				<span class="rlm-kpi-label"><?php esc_html_e( 'Total SMS Sent', 'royal-lead-manager' ); ?></span>
+				<span class="rlm-kpi-icon"><span class="dashicons dashicons-yes-alt"></span></span>
+			</div>
+			<div class="rlm-kpi-value"><?php echo esc_html( (string) $sms_overview['sent'] ); ?></div>
+			<div class="rlm-kpi-sub">
+				<?php
+				printf(
+					/* translators: %d: total logged SMS attempts */
+					esc_html__( '%d total logged', 'royal-lead-manager' ),
+					(int) $sms_overview['total']
+				);
+				?>
+			</div>
+		</a>
+		<a href="<?php echo esc_url( add_query_arg( 'sms_status', 'failed', $sms_log_url ) ); ?>" class="rlm-kpi-card rlm-tone-rose">
+			<div class="rlm-kpi-head">
+				<span class="rlm-kpi-label"><?php esc_html_e( 'SMS Failed', 'royal-lead-manager' ); ?></span>
+				<span class="rlm-kpi-icon"><span class="dashicons dashicons-warning"></span></span>
+			</div>
+			<div class="rlm-kpi-value"><?php echo esc_html( (string) $sms_overview['failed'] ); ?></div>
+			<div class="rlm-kpi-sub">
+				<?php
+				printf(
+					/* translators: %d: failed SMS count today */
+					esc_html__( '%d today', 'royal-lead-manager' ),
+					(int) $sms_overview['failed_today']
+				);
+				?>
+			</div>
+		</a>
+		<a href="<?php echo esc_url( $sms_log_url ); ?>" class="rlm-kpi-card rlm-tone-indigo">
+			<div class="rlm-kpi-head">
+				<span class="rlm-kpi-label"><?php esc_html_e( 'SMS Parts Sent', 'royal-lead-manager' ); ?></span>
+				<span class="rlm-kpi-icon"><span class="dashicons dashicons-chart-bar"></span></span>
+			</div>
+			<div class="rlm-kpi-value"><?php echo esc_html( (string) $sms_overview['parts_sent'] ); ?></div>
+			<div class="rlm-kpi-sub">
+				<?php
+				printf(
+					/* translators: %d: SMS parts sent today */
+					esc_html__( '%d parts today', 'royal-lead-manager' ),
+					(int) $sms_overview['parts_today']
+				);
+				?>
+			</div>
+		</a>
+	</div>
+</section>
 
 <div class="rlm-grid-2">
 	<section class="rlm-card">

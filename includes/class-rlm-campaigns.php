@@ -12,10 +12,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 class RLM_Campaigns {
 
 	/**
-	 * Built-in BDWebs SMS gateway endpoints (eSMS-compatible defaults).
+	 * Built-in BDWebs SMS gateway endpoints (official docs: https://www.bdwebs.com/sms-api/).
 	 */
-	const BDWEBS_API_ENDPOINT     = 'http://63.142.254.221/api/v1/campaigns/sendsms/plain';
-	const BDWEBS_BALANCE_ENDPOINT = 'http://63.142.254.221/balance';
+	const BDWEBS_API_ENDPOINT     = 'https://smsapi.cloudex.top/api/v1/campaigns/sendsms/plain';
+	const BDWEBS_BALANCE_ENDPOINT = 'https://smsapi.cloudex.top/balance';
 
 	/**
 	 * Format a raw balance value consistently (2 decimal places when numeric, matching eSMS).
@@ -649,16 +649,51 @@ class RLM_Campaigns {
 	}
 
 	/**
-	 * Extract a provider message or transaction ID from a gateway response.
+	 * Redact credentials/secrets from gateway error messages before logging or returning.
+	 *
+	 * @param string $text Raw error text.
+	 * @return string
+	 */
+	public static function sanitize_gateway_error( $text ) {
+		$clean = sanitize_text_field( wp_strip_all_tags( (string) $text ) );
+		$clean = (string) preg_replace( '/([?&](?:api_key|apikey|password|pass|token|secret)=)[^&\s]+/i', '$1[REDACTED]', $clean );
+		return substr( trim( $clean ), 0, 240 );
+	}
+
+	/**
+	 * Map official BDWebs numeric error codes to human-readable descriptions.
+	 *
+	 * @param int $code BDWebs status/error code.
+	 * @return string
+	 */
+	private static function bdwebs_error_code_label( $code ) {
+		$map = array(
+			203 => 'Invalid mobile number',
+			204 => 'Message body is empty',
+			205 => 'Insufficient Balance',
+			207 => 'Sender Mismatch',
+			208 => 'No voice message found',
+			401 => 'Invalid UserName or Password',
+			500 => 'Internal Error',
+		);
+		$code = (int) $code;
+		return isset( $map[ $code ] ) ? $map[ $code ] : '';
+	}
+
+	/**
+	 * Extract a real provider message or transaction ID from a gateway response.
+	 * Never returns the local gateway config ID (e.g. gw_legacy) as a placeholder.
 	 *
 	 * @param string     $body Raw response body.
 	 * @param array|null $json Decoded JSON array or null.
-	 * @param array      $gw   Gateway config array.
-	 * @return string
+	 * @return string Real message ID, or empty string when absent.
 	 */
-	private static function extract_gateway_message_id( $body, $json, $gw ) {
+	private static function extract_gateway_message_id( $body, $json ) {
 		if ( is_array( $json ) ) {
 			$candidates = array(
+				isset( $json['apiMessageId'] ) ? $json['apiMessageId'] : null,
+				isset( $json['api_message_id'] ) ? $json['api_message_id'] : null,
+				isset( $json['apiMsgId'] ) ? $json['apiMsgId'] : null,
 				isset( $json['message_id'] ) ? $json['message_id'] : null,
 				isset( $json['msgid'] ) ? $json['msgid'] : null,
 				isset( $json['msg_id'] ) ? $json['msg_id'] : null,
@@ -673,18 +708,24 @@ class RLM_Campaigns {
 				isset( $json['Data'][0]['MessageId'] ) ? $json['Data'][0]['MessageId'] : null,
 			);
 			foreach ( $candidates as $cand ) {
-				if ( is_scalar( $cand ) && '' !== trim( (string) $cand ) ) {
-					return substr( sanitize_text_field( trim( (string) $cand ) ), 0, 120 );
+				if ( is_scalar( $cand ) && ! is_bool( $cand ) ) {
+					$val = trim( (string) $cand );
+					if ( '' !== $val && '0' !== $val && 'gw_legacy' !== strtolower( $val ) ) {
+						return substr( sanitize_text_field( $val ), 0, 120 );
+					}
 				}
 			}
 		}
 
 		$trimmed = trim( wp_strip_all_tags( (string) $body ) );
-		if ( preg_match( '/^(?:OK\s*[:\-]\s*)?([A-Za-z0-9_\-]{3,64})$/i', $trimmed, $m ) && 'OK' !== strtoupper( $m[1] ) ) {
-			return sanitize_text_field( $m[1] );
+		if ( preg_match( '/^(?:OK\s*[:\-]\s*)?([A-Za-z0-9_\-]{4,64})$/i', $trimmed, $m ) ) {
+			$upper = strtoupper( $m[1] );
+			if ( ! in_array( $upper, array( 'OK', 'SUCCESS', 'FAILED', 'FAIL', 'ERROR', 'GW_LEGACY' ), true ) ) {
+				return sanitize_text_field( $m[1] );
+			}
 		}
 
-		return isset( $gw['id'] ) ? sanitize_key( (string) $gw['id'] ) : '';
+		return '';
 	}
 
 	/**
@@ -723,16 +764,16 @@ class RLM_Campaigns {
 			$url      = 'https://api.sms.net.bd/sendsms?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
 			$response = wp_remote_get( $url, array( 'timeout' => 20, 'sslverify' => true ) );
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
+				return array( 'ok' => false, 'error' => self::sanitize_gateway_error( $response->get_error_message() ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$json = json_decode( $body, true );
 			$ok   = ( 200 === (int) wp_remote_retrieve_response_code( $response ) ) && is_array( $json ) && isset( $json['error'] ) && 0 === (int) $json['error'];
 			return array(
 				'ok'           => $ok,
-				'error'        => $ok ? '' : ( isset( $json['msg'] ) ? sanitize_text_field( (string) $json['msg'] ) : substr( $body, 0, 180 ) ),
+				'error'        => $ok ? '' : self::sanitize_gateway_error( isset( $json['msg'] ) ? (string) $json['msg'] : $body ),
 				'response'     => substr( $body, 0, 255 ),
-				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json, $gw ) : '',
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json ) : '',
 				'gateway_name' => $gw_name,
 			);
 		}
@@ -764,24 +805,27 @@ class RLM_Campaigns {
 				)
 			);
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
+				return array( 'ok' => false, 'error' => self::sanitize_gateway_error( $response->get_error_message() ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$json = json_decode( $body, true );
 			$ok   = is_array( $json ) && isset( $json['statusCode'] ) && '200' === (string) $json['statusCode'];
 			return array(
 				'ok'           => $ok,
-				'error'        => $ok ? '' : ( isset( $json['responseResult'] ) ? sanitize_text_field( (string) $json['responseResult'] ) : substr( $body, 0, 180 ) ),
+				'error'        => $ok ? '' : self::sanitize_gateway_error( isset( $json['responseResult'] ) ? (string) $json['responseResult'] : $body ),
 				'response'     => substr( $body, 0, 255 ),
-				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json, $gw ) : '',
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json ) : '',
 				'gateway_name' => $gw_name,
 			);
 		}
 
-		// Provider: BDWebs SMS (bdwebs.com — eSMS-compatible default endpoint)
+		// Provider: BDWebs SMS (official docs: https://www.bdwebs.com/sms-api/)
 		if ( 'bdwebs' === $provider ) {
 			if ( '' === $username || '' === $api_key ) {
 				return array( 'ok' => false, 'error' => __( 'BDWebs SMS username or password is missing.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
+			}
+			if ( '' === $sender_id ) {
+				return array( 'ok' => false, 'error' => __( 'BDWebs SMS Sender ID is not configured.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$endpoint = trim( (string) ( isset( $gw['api_url'] ) ? $gw['api_url'] : '' ) );
 			if ( '' === $endpoint ) {
@@ -790,6 +834,8 @@ class RLM_Campaigns {
 			if ( ! preg_match( '/^https?:\/\//i', $endpoint ) ) {
 				return array( 'ok' => false, 'error' => __( 'BDWebs SMS API endpoint URL must start with http:// or https://.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
+
+			// Official BDWebs /api/v1/campaigns/sendsms/plain parameters.
 			$params = array(
 				'username' => $username,
 				'password' => $api_key,
@@ -797,39 +843,45 @@ class RLM_Campaigns {
 				'text'     => $message,
 				'to'       => $intl_phone,
 			);
-			if ( $is_unicode ) {
-				$params['type']    = 'unicode';
-				$params['unicode'] = '1';
-				$params['coding']  = '2';
-			}
+			$encoded_body = http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
+
 			$response = wp_safe_remote_post(
 				$endpoint,
 				array(
 					'timeout'   => 25,
 					'sslverify' => true,
 					'headers'   => array( 'Content-Type' => 'application/x-www-form-urlencoded; charset=UTF-8' ),
-					'body'      => $params,
+					'body'      => $encoded_body,
 				)
 			);
-			if ( is_wp_error( $response ) || 405 === (int) wp_remote_retrieve_response_code( $response ) ) {
+			// Only fall back to GET on explicit 405 Method Not Allowed (never on network/timeout errors to avoid duplicate SMS).
+			if ( ! is_wp_error( $response ) && 405 === (int) wp_remote_retrieve_response_code( $response ) ) {
 				$sep      = false !== strpos( $endpoint, '?' ) ? '&' : '?';
 				$response = wp_safe_remote_get(
-					$endpoint . $sep . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 ),
+					$endpoint . $sep . $encoded_body,
 					array( 'timeout' => 25, 'sslverify' => true )
 				);
 			}
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
+				return array(
+					'ok'           => false,
+					'error'        => self::sanitize_gateway_error( $response->get_error_message() ),
+					'response'     => '',
+					'gateway_id'   => '',
+					'gateway_name' => $gw_name,
+				);
 			}
-			$code = (int) wp_remote_retrieve_response_code( $response );
-			$body = trim( (string) wp_remote_retrieve_body( $response ) );
-			$json = json_decode( $body, true );
-			$ok   = self::is_bdwebs_success( $code, $body, $json );
+			$code     = (int) wp_remote_retrieve_response_code( $response );
+			$http_msg = trim( (string) wp_remote_retrieve_response_message( $response ) );
+			$body     = trim( (string) wp_remote_retrieve_body( $response ) );
+			$json     = json_decode( $body, true );
+			$parsed   = self::parse_bdwebs_send_response( $code, $body, $json, $http_msg );
+
 			return array(
-				'ok'           => $ok,
-				'error'        => $ok ? '' : substr( wp_strip_all_tags( $body ), 0, 180 ),
+				'ok'           => $parsed['ok'],
+				'error'        => $parsed['error'],
 				'response'     => substr( $body, 0, 255 ),
-				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json, $gw ) : '',
+				'gateway_id'   => $parsed['gateway_id'],
 				'gateway_name' => $gw_name,
 			);
 		}
@@ -851,16 +903,16 @@ class RLM_Campaigns {
 			);
 			$response = wp_remote_get( $url, array( 'timeout' => 20, 'sslverify' => true ) );
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
+				return array( 'ok' => false, 'error' => self::sanitize_gateway_error( $response->get_error_message() ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$code = (int) wp_remote_retrieve_response_code( $response );
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$ok   = ( $code >= 200 && $code < 300 ) && ( 'OK' === strtoupper( $body ) || ( is_numeric( $body ) && (int) $body > 0 ) );
 			return array(
 				'ok'           => $ok,
-				'error'        => $ok ? '' : substr( $body, 0, 180 ),
+				'error'        => $ok ? '' : self::sanitize_gateway_error( $body ),
 				'response'     => substr( $body, 0, 255 ),
-				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, null, $gw ) : '',
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, null ) : '',
 				'gateway_name' => $gw_name,
 			);
 		}
@@ -883,16 +935,16 @@ class RLM_Campaigns {
 			);
 			$response = wp_remote_get( $url, array( 'timeout' => 20, 'sslverify' => true ) );
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
+				return array( 'ok' => false, 'error' => self::sanitize_gateway_error( $response->get_error_message() ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$json = json_decode( $body, true );
 			$ok   = ( 200 === (int) wp_remote_retrieve_response_code( $response ) ) && is_array( $json ) && isset( $json['status'] ) && 'success' === strtolower( (string) $json['status'] );
 			return array(
 				'ok'           => $ok,
-				'error'        => $ok ? '' : substr( $body, 0, 180 ),
+				'error'        => $ok ? '' : self::sanitize_gateway_error( $body ),
 				'response'     => substr( $body, 0, 255 ),
-				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json, $gw ) : '',
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json ) : '',
 				'gateway_name' => $gw_name,
 			);
 		}
@@ -996,10 +1048,69 @@ class RLM_Campaigns {
 
 		$json = json_decode( $body, true );
 		if ( is_array( $json ) ) {
-			if ( isset( $json['status'] ) && in_array( strtolower( (string) $json['status'] ), array( 'error', 'failed', 'fail' ), true ) ) {
+			$json_err_msg = '';
+			if ( isset( $json['message'] ) && is_scalar( $json['message'] ) && '' !== trim( (string) $json['message'] ) ) {
+				$json_err_msg = trim( (string) $json['message'] );
+			} elseif ( isset( $json['msg'] ) && is_scalar( $json['msg'] ) && '' !== trim( (string) $json['msg'] ) ) {
+				$json_err_msg = trim( (string) $json['msg'] );
+			} elseif ( isset( $json['error_message'] ) && is_scalar( $json['error_message'] ) && '' !== trim( (string) $json['error_message'] ) ) {
+				$json_err_msg = trim( (string) $json['error_message'] );
+			}
+
+			if ( array_key_exists( 'error', $json ) && ! in_array( $json['error'], array( 0, '0', false, '', null ), true ) ) {
 				return array(
 					'ok'           => false,
-					'error'        => isset( $json['message'] ) ? sanitize_text_field( (string) $json['message'] ) : substr( $body, 0, 180 ),
+					'error'        => self::sanitize_gateway_error( '' !== $json_err_msg ? $json_err_msg : ( is_scalar( $json['error'] ) ? (string) $json['error'] : $body ) ),
+					'response'     => $body,
+					'gateway_id'   => '',
+					'gateway_name' => $gw_name,
+				);
+			}
+			if ( array_key_exists( 'ErrorCode', $json ) && 0 !== (int) $json['ErrorCode'] ) {
+				return array(
+					'ok'           => false,
+					'error'        => self::sanitize_gateway_error( '' !== $json_err_msg ? $json_err_msg : $body ),
+					'response'     => $body,
+					'gateway_id'   => '',
+					'gateway_name' => $gw_name,
+				);
+			}
+			if ( array_key_exists( 'success', $json ) && in_array( $json['success'], array( false, 'false', 0, '0' ), true ) ) {
+				return array(
+					'ok'           => false,
+					'error'        => self::sanitize_gateway_error( '' !== $json_err_msg ? $json_err_msg : $body ),
+					'response'     => $body,
+					'gateway_id'   => '',
+					'gateway_name' => $gw_name,
+				);
+			}
+			if ( isset( $json['status'] ) ) {
+				$status_raw = $json['status'];
+				if ( is_numeric( $status_raw ) ) {
+					$status_num = (int) $status_raw;
+					if ( $status_num >= 400 || in_array( $status_num, array( 203, 204, 205, 207, 208 ), true ) ) {
+						return array(
+							'ok'           => false,
+							'error'        => self::sanitize_gateway_error( sprintf( 'Gateway error %d: %s', $status_num, '' !== $json_err_msg ? $json_err_msg : $body ) ),
+							'response'     => $body,
+							'gateway_id'   => '',
+							'gateway_name' => $gw_name,
+						);
+					}
+				} elseif ( in_array( strtolower( trim( (string) $status_raw ) ), array( 'error', 'failed', 'fail', 'false', '0', 'rejected', 'invalid' ), true ) ) {
+					return array(
+						'ok'           => false,
+						'error'        => self::sanitize_gateway_error( '' !== $json_err_msg ? $json_err_msg : $body ),
+						'response'     => $body,
+						'gateway_id'   => '',
+						'gateway_name' => $gw_name,
+					);
+				}
+			}
+			if ( isset( $json['statusCode'] ) && (int) $json['statusCode'] >= 400 ) {
+				return array(
+					'ok'           => false,
+					'error'        => self::sanitize_gateway_error( '' !== $json_err_msg ? $json_err_msg : $body ),
 					'response'     => $body,
 					'gateway_id'   => '',
 					'gateway_name' => $gw_name,
@@ -1008,7 +1119,7 @@ class RLM_Campaigns {
 			if ( isset( $json['response_code'] ) && (int) $json['response_code'] >= 400 ) {
 				return array(
 					'ok'           => false,
-					'error'        => isset( $json['error_message'] ) ? sanitize_text_field( (string) $json['error_message'] ) : substr( $body, 0, 180 ),
+					'error'        => self::sanitize_gateway_error( '' !== $json_err_msg ? $json_err_msg : $body ),
 					'response'     => $body,
 					'gateway_id'   => '',
 					'gateway_name' => $gw_name,
@@ -1020,53 +1131,167 @@ class RLM_Campaigns {
 			'ok'           => true,
 			'error'        => '',
 			'response'     => substr( $body, 0, 255 ),
-			'gateway_id'   => self::extract_gateway_message_id( $body, $json, $gw ),
+			'gateway_id'   => self::extract_gateway_message_id( $body, $json ),
 			'gateway_name' => $gw_name,
 		);
 	}
 
 	/**
-	 * Determine whether a BDWebs SMS response signals success.
+	 * Strictly validate and parse a BDWebs SMS send response (per https://www.bdwebs.com/sms-api/).
+	 * Never reports success unless BDWebs explicitly confirms status 201 and returns a real apiMessageId.
 	 *
-	 * @param int        $status_code HTTP status.
-	 * @param string     $body        Raw body.
-	 * @param array|null $json        Decoded JSON or null.
-	 * @return bool
+	 * @param int        $status_code  HTTP status code.
+	 * @param string     $body         Raw response body.
+	 * @param array|null $json         Decoded JSON array or null.
+	 * @param string     $http_message Optional HTTP reason phrase.
+	 * @return array{ok:bool,error:string,gateway_id:string}
 	 */
-	private static function is_bdwebs_success( $status_code, $body, $json ) {
-		if ( $status_code < 200 || $status_code >= 300 || '' === trim( $body ) ) {
-			return false;
-		}
+	public static function parse_bdwebs_send_response( $status_code, $body, $json, $http_message = '' ) {
+		$status_code = (int) $status_code;
+		$body        = trim( (string) $body );
+
+		// Extract human-readable gateway message if JSON was returned (even on HTTP 4xx/5xx).
+		$gw_msg = '';
 		if ( is_array( $json ) ) {
-			if ( array_key_exists( 'error', $json ) && ! in_array( $json['error'], array( 0, '0', false, '', null ), true ) ) {
-				return false;
-			}
-			if ( array_key_exists( 'ErrorCode', $json ) && 0 !== (int) $json['ErrorCode'] ) {
-				return false;
-			}
-			if ( array_key_exists( 'success', $json ) && in_array( $json['success'], array( false, 'false', 0, '0' ), true ) ) {
-				return false;
-			}
-			if ( array_key_exists( 'status', $json ) ) {
-				$sv = is_bool( $json['status'] ) ? ( $json['status'] ? 'true' : 'false' ) : strtolower( trim( (string) $json['status'] ) );
-				if ( in_array( $sv, array( 'error', 'failed', 'fail', 'false', '0', 'rejected', 'invalid' ), true ) ) {
-					return false;
+			foreach ( array( 'message', 'msg', 'error_message', 'responseResult' ) as $msg_key ) {
+				if ( isset( $json[ $msg_key ] ) && is_scalar( $json[ $msg_key ] ) && '' !== trim( (string) $json[ $msg_key ] ) ) {
+					$gw_msg = trim( (string) $json[ $msg_key ] );
+					break;
 				}
 			}
-			if ( array_key_exists( 'statusCode', $json ) && ! in_array( (string) $json['statusCode'], array( '200', '201', '202', '0' ), true ) ) {
-				return false;
+			if ( '' === $gw_msg && isset( $json['error'] ) && is_string( $json['error'] ) && '' !== trim( $json['error'] ) ) {
+				$gw_msg = trim( $json['error'] );
 			}
-			return true;
 		}
 
-		$lower    = strtolower( trim( $body ) );
-		$prefixes = array( 'error', 'err:', 'failed', 'fail:', 'invalid', 'insufficient', 'unauthorized', 'forbidden', 'denied', 'missing', 'not enough', 'authentication failed', 'bad request' );
-		foreach ( $prefixes as $prefix ) {
-			if ( 0 === strpos( $lower, $prefix ) ) {
-				return false;
+		if ( $status_code < 200 || $status_code >= 300 ) {
+			$detail = '' !== $gw_msg
+				? $gw_msg
+				: ( '' !== $body ? $body : ( '' !== $http_message ? $http_message : __( 'Request rejected by gateway.', 'royal-lead-manager' ) ) );
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( sprintf( 'BDWebs HTTP %d: %s', $status_code, $detail ) ),
+				'gateway_id' => '',
+			);
+		}
+
+		if ( '' === $body ) {
+			return array(
+				'ok'         => false,
+				'error'      => __( 'Empty response from BDWebs SMS gateway.', 'royal-lead-manager' ),
+				'gateway_id' => '',
+			);
+		}
+
+		// Official BDWebs API always returns JSON with status (201 = Success) and apiMessageId.
+		if ( ! is_array( $json ) ) {
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( sprintf( 'Unexpected non-JSON response from BDWebs: %s', $body ) ),
+				'gateway_id' => '',
+			);
+		}
+
+		if ( array_key_exists( 'error', $json ) && ! in_array( $json['error'], array( 0, '0', false, '', null ), true ) ) {
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( '' !== $gw_msg ? $gw_msg : ( is_scalar( $json['error'] ) ? (string) $json['error'] : $body ) ),
+				'gateway_id' => '',
+			);
+		}
+		if ( array_key_exists( 'ErrorCode', $json ) && 0 !== (int) $json['ErrorCode'] ) {
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( '' !== $gw_msg ? $gw_msg : sprintf( 'BDWebs ErrorCode %d', (int) $json['ErrorCode'] ) ),
+				'gateway_id' => '',
+			);
+		}
+		if ( array_key_exists( 'success', $json ) && in_array( $json['success'], array( false, 'false', 0, '0' ), true ) ) {
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( '' !== $gw_msg ? $gw_msg : $body ),
+				'gateway_id' => '',
+			);
+		}
+		if ( array_key_exists( 'statusCode', $json ) && ! in_array( (string) $json['statusCode'], array( '201', '200', '202', '0' ), true ) ) {
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( '' !== $gw_msg ? $gw_msg : sprintf( 'BDWebs statusCode %s', (string) $json['statusCode'] ) ),
+				'gateway_id' => '',
+			);
+		}
+
+		// Require explicit positive status confirmation from BDWebs.
+		$status_confirmed = false;
+		if ( array_key_exists( 'status', $json ) ) {
+			$sv = $json['status'];
+			if ( is_numeric( $sv ) ) {
+				$code = (int) $sv;
+				if ( 201 === $code ) {
+					$status_confirmed = true;
+				} else {
+					$label = self::bdwebs_error_code_label( $code );
+					$msg   = '' !== $gw_msg ? $gw_msg : ( '' !== $label ? $label : __( 'BDWebs rejected the SMS request.', 'royal-lead-manager' ) );
+					return array(
+						'ok'         => false,
+						'error'      => self::sanitize_gateway_error( sprintf( 'BDWebs error %d: %s', $code, $msg ) ),
+						'gateway_id' => '',
+					);
+				}
+			} elseif ( is_bool( $sv ) ) {
+				if ( $sv ) {
+					$status_confirmed = true;
+				} else {
+					return array(
+						'ok'         => false,
+						'error'      => self::sanitize_gateway_error( '' !== $gw_msg ? $gw_msg : $body ),
+						'gateway_id' => '',
+					);
+				}
+			} else {
+				$lower_status = strtolower( trim( (string) $sv ) );
+				if ( in_array( $lower_status, array( 'success', 'ok', 'sent', 'accepted', 'queued', 'completed' ), true ) ) {
+					$status_confirmed = true;
+				} else {
+					return array(
+						'ok'         => false,
+						'error'      => self::sanitize_gateway_error( '' !== $gw_msg ? $gw_msg : sprintf( 'BDWebs status: %s', (string) $sv ) ),
+						'gateway_id' => '',
+					);
+				}
 			}
 		}
-		return true;
+
+		if ( ! $status_confirmed ) {
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( '' !== $gw_msg ? $gw_msg : sprintf( 'Unconfirmed BDWebs response: %s', $body ) ),
+				'gateway_id' => '',
+			);
+		}
+
+		if ( array_key_exists( 'totalValidNumber', $json ) && (int) $json['totalValidNumber'] <= 0 ) {
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( '' !== $gw_msg ? $gw_msg : __( 'BDWebs reported 0 valid recipient numbers.', 'royal-lead-manager' ) ),
+				'gateway_id' => '',
+			);
+		}
+
+		$gateway_id = self::extract_gateway_message_id( $body, $json );
+		if ( '' === $gateway_id ) {
+			return array(
+				'ok'         => false,
+				'error'      => self::sanitize_gateway_error( sprintf( 'BDWebs did not return apiMessageId: %s', $body ) ),
+				'gateway_id' => '',
+			);
+		}
+
+		return array(
+			'ok'         => true,
+			'error'      => '',
+			'gateway_id' => $gateway_id,
+		);
 	}
 
 	/**
@@ -1195,9 +1420,31 @@ class RLM_Campaigns {
 			}
 			$json = json_decode( $body, true );
 			if ( is_array( $json ) ) {
+				if ( array_key_exists( 'status', $json ) && is_numeric( $json['status'] ) && ! in_array( (int) $json['status'], array( 200, 201 ), true ) ) {
+					$msg = isset( $json['message'] ) && is_scalar( $json['message'] ) ? trim( (string) $json['message'] ) : '';
+					if ( '' === $msg ) {
+						$msg = self::bdwebs_error_code_label( (int) $json['status'] );
+					}
+					return array(
+						'ok'         => false,
+						'balance'    => '',
+						'error'      => self::sanitize_gateway_error( sprintf( 'BDWebs balance error %d: %s', (int) $json['status'], '' !== $msg ? $msg : $body ) ),
+						'gateway_id' => $gw_id,
+					);
+				}
+				if ( array_key_exists( 'error', $json ) && ! in_array( $json['error'], array( 0, '0', false, '', null ), true ) ) {
+					$msg = isset( $json['message'] ) && is_scalar( $json['message'] ) ? (string) $json['message'] : $body;
+					return array(
+						'ok'         => false,
+						'balance'    => '',
+						'error'      => self::sanitize_gateway_error( $msg ),
+						'gateway_id' => $gw_id,
+					);
+				}
+
 				$candidates = array(
-					isset( $json['balance'] ) ? $json['balance'] : null,
 					isset( $json['credit'] ) ? $json['credit'] : null,
+					isset( $json['balance'] ) ? $json['balance'] : null,
 					isset( $json['Credits'] ) ? $json['Credits'] : null,
 					isset( $json['credits'] ) ? $json['credits'] : null,
 					isset( $json['Data'][0]['Credits'] ) ? $json['Data'][0]['Credits'] : null,
@@ -1205,20 +1452,30 @@ class RLM_Campaigns {
 					isset( $json['data']['credit'] ) ? $json['data']['credit'] : null,
 				);
 				foreach ( $candidates as $candidate ) {
-					if ( null !== $candidate && '' !== trim( (string) $candidate ) ) {
-						$bal = self::format_balance_value( $candidate );
-						RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
-						return array( 'ok' => true, 'balance' => $bal, 'error' => '', 'gateway_id' => $gw_id );
+					if ( null !== $candidate && is_scalar( $candidate ) ) {
+						$val = trim( (string) $candidate );
+						if ( '' !== $val && is_numeric( $val ) ) {
+							$bal = self::format_balance_value( $val );
+							RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
+							return array( 'ok' => true, 'balance' => $bal, 'error' => '', 'gateway_id' => $gw_id );
+						}
 					}
 				}
-				return array( 'ok' => false, 'balance' => '', 'error' => __( 'Could not read BDWebs SMS balance.', 'royal-lead-manager' ), 'gateway_id' => $gw_id );
+				$msg = isset( $json['message'] ) && is_scalar( $json['message'] ) ? trim( (string) $json['message'] ) : '';
+				return array(
+					'ok'         => false,
+					'balance'    => '',
+					'error'      => '' !== $msg ? self::sanitize_gateway_error( $msg ) : __( 'Could not read BDWebs SMS balance.', 'royal-lead-manager' ),
+					'gateway_id' => $gw_id,
+				);
 			}
-			if ( ! preg_match( '/error|invalid|failed|unauthorized|forbidden|denied/i', $body ) ) {
-				$bal = self::format_balance_value( substr( wp_strip_all_tags( $body ), 0, 120 ) );
+			$stripped = trim( wp_strip_all_tags( $body ) );
+			if ( is_numeric( $stripped ) ) {
+				$bal = self::format_balance_value( $stripped );
 				RLM_Settings::update_sms_gateway_balance( $gw_id, $bal );
 				return array( 'ok' => true, 'balance' => $bal, 'error' => '', 'gateway_id' => $gw_id );
 			}
-			return array( 'ok' => false, 'balance' => '', 'error' => substr( wp_strip_all_tags( $body ), 0, 140 ), 'gateway_id' => $gw_id );
+			return array( 'ok' => false, 'balance' => '', 'error' => self::sanitize_gateway_error( $stripped ), 'gateway_id' => $gw_id );
 		}
 
 		// Generic balance URL fallback.
@@ -1404,44 +1661,51 @@ class RLM_Campaigns {
 	}
 
 	/**
-	 * Query SMS send logs with pagination and optional date/category filters.
+	 * Query SMS send logs with pagination and optional date/category/source filters.
 	 *
-	 * @param array $args Query filters (per_page, page, date_from, date_to, category, status, phone, lead_id).
+	 * @param array $args Query filters (per_page, page, date_from, date_to, category, status, source, phone, lead_id, include_details).
 	 * @return array{items:array[],total:int,page:int,per_page:int,total_pages:int}
 	 */
 	public static function query_sms_logs( $args = array() ) {
 		global $wpdb;
 
-		$table    = RLM_DB::table( 'sms_logs' );
-		$per_page = isset( $args['per_page'] ) ? max( 1, min( 100, absint( $args['per_page'] ) ) ) : 25;
-		$page     = isset( $args['page'] ) ? max( 1, absint( $args['page'] ) ) : 1;
-		$offset   = ( $page - 1 ) * $per_page;
+		$table           = RLM_DB::table( 'sms_logs' );
+		$leads_table     = RLM_DB::table( 'leads' );
+		$include_details = ! empty( $args['include_details'] );
+		$max_per_page    = $include_details ? 500 : 100;
+		$per_page        = isset( $args['per_page'] ) ? max( 1, min( $max_per_page, absint( $args['per_page'] ) ) ) : 25;
+		$page            = isset( $args['page'] ) ? max( 1, absint( $args['page'] ) ) : 1;
+		$offset          = ( $page - 1 ) * $per_page;
 
 		$where  = array( '1=1' );
 		$params = array();
 
 		if ( ! empty( $args['date_from'] ) ) {
-			$where[]  = 'created_at >= %s';
+			$where[]  = 's.created_at >= %s';
 			$params[] = $args['date_from'] . ' 00:00:00';
 		}
 		if ( ! empty( $args['date_to'] ) ) {
-			$where[]  = 'created_at <= %s';
+			$where[]  = 's.created_at <= %s';
 			$params[] = $args['date_to'] . ' 23:59:59';
 		}
 		if ( isset( $args['category'] ) && '' !== trim( (string) $args['category'] ) ) {
-			$where[]  = 'category = %s';
+			$where[]  = 's.category = %s';
 			$params[] = sanitize_text_field( (string) $args['category'] );
 		}
 		if ( isset( $args['status'] ) && '' !== trim( (string) $args['status'] ) ) {
-			$where[]  = 'status = %s';
+			$where[]  = 's.status = %s';
 			$params[] = sanitize_key( (string) $args['status'] );
 		}
+		if ( isset( $args['source'] ) && '' !== trim( (string) $args['source'] ) ) {
+			$where[]  = 's.source = %s';
+			$params[] = sanitize_key( (string) $args['source'] );
+		}
 		if ( isset( $args['phone'] ) && '' !== trim( (string) $args['phone'] ) ) {
-			$where[]  = 'phone = %s';
+			$where[]  = 's.phone = %s';
 			$params[] = RLM_Helpers::normalize_phone( (string) $args['phone'] );
 		}
 		if ( ! empty( $args['lead_id'] ) ) {
-			$where[]  = 'lead_id = %d';
+			$where[]  = 's.lead_id = %d';
 			$params[] = absint( $args['lead_id'] );
 		}
 
@@ -1449,19 +1713,21 @@ class RLM_Campaigns {
 
 		if ( ! empty( $params ) ) {
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}", $params ) );
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} s WHERE {$where_sql}", $params ) );
 		} else {
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}" );
+			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} s WHERE {$where_sql}" );
 		}
 
+		$select_sql  = $include_details ? 's.*, l.name AS lead_name' : 's.*';
+		$join_sql    = $include_details ? "LEFT JOIN {$leads_table} l ON l.id = s.lead_id" : '';
 		$list_params = array_merge( $params, array( $per_page, $offset ) );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d", $list_params ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT {$select_sql} FROM {$table} s {$join_sql} WHERE {$where_sql} ORDER BY s.created_at DESC, s.id DESC LIMIT %d OFFSET %d", $list_params ), ARRAY_A );
 
 		$items = array();
 		foreach ( (array) $rows as $row ) {
-			$items[] = array(
+			$item = array(
 				'id'         => (int) $row['id'],
 				'date'       => (string) $row['created_at'],
 				'phone'      => (string) $row['phone'],
@@ -1473,6 +1739,12 @@ class RLM_Campaigns {
 				'parts'      => (int) $row['parts'],
 				'error'      => '' !== (string) $row['error'] ? (string) $row['error'] : null,
 			);
+			if ( $include_details ) {
+				$item['lead_name'] = ! empty( $row['lead_name'] ) ? (string) $row['lead_name'] : '';
+				$item['message']   = (string) $row['message'];
+				$item['source']    = (string) $row['source'];
+			}
+			$items[] = $item;
 		}
 
 		return array(
@@ -1482,5 +1754,236 @@ class RLM_Campaigns {
 			'per_page'    => $per_page,
 			'total_pages' => max( 1, (int) ceil( $total / $per_page ) ),
 		);
+	}
+
+	/**
+	 * Compute summary statistics from wp_rlm_sms_logs for Dashboard and SMS Logs screen.
+	 *
+	 * @return array{total:int,sent:int,failed:int,sent_today:int,failed_today:int,parts_sent:int,parts_today:int}
+	 */
+	public static function get_sms_log_stats() {
+		global $wpdb;
+
+		$table       = RLM_DB::table( 'sms_logs' );
+		$today_start = RLM_Helpers::today() . ' 00:00:00';
+
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT
+					COUNT(*) AS total,
+					COALESCE(SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END), 0) AS sent,
+					COALESCE(SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END), 0) AS failed,
+					COALESCE(SUM(CASE WHEN status = 'sent' AND created_at >= %s THEN 1 ELSE 0 END), 0) AS sent_today,
+					COALESCE(SUM(CASE WHEN status = 'failed' AND created_at >= %s THEN 1 ELSE 0 END), 0) AS failed_today,
+					COALESCE(SUM(CASE WHEN status = 'sent' THEN parts ELSE 0 END), 0) AS parts_sent,
+					COALESCE(SUM(CASE WHEN status = 'sent' AND created_at >= %s THEN parts ELSE 0 END), 0) AS parts_today
+				 FROM {$table}", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$today_start,
+				$today_start,
+				$today_start
+			),
+			ARRAY_A
+		);
+
+		return array(
+			'total'        => isset( $row['total'] ) ? (int) $row['total'] : 0,
+			'sent'         => isset( $row['sent'] ) ? (int) $row['sent'] : 0,
+			'failed'       => isset( $row['failed'] ) ? (int) $row['failed'] : 0,
+			'sent_today'   => isset( $row['sent_today'] ) ? (int) $row['sent_today'] : 0,
+			'failed_today' => isset( $row['failed_today'] ) ? (int) $row['failed_today'] : 0,
+			'parts_sent'   => isset( $row['parts_sent'] ) ? (int) $row['parts_sent'] : 0,
+			'parts_today'  => isset( $row['parts_today'] ) ? (int) $row['parts_today'] : 0,
+		);
+	}
+
+	/**
+	 * Fetch distinct non-empty categories present in wp_rlm_sms_logs.
+	 *
+	 * @return string[]
+	 */
+	public static function distinct_sms_log_categories() {
+		global $wpdb;
+
+		$table = RLM_DB::table( 'sms_logs' );
+		$rows  = $wpdb->get_col(
+			"SELECT DISTINCT category FROM {$table} WHERE category <> '' ORDER BY category ASC LIMIT 100" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+
+		return is_array( $rows ) ? array_values( array_map( 'strval', $rows ) ) : array();
+	}
+
+	/**
+	 * Count legacy SMS log entries falsely marked 'sent' with the placeholder gateway_id 'gw_legacy'.
+	 *
+	 * @return int
+	 */
+	public static function count_legacy_fake_sms_logs() {
+		global $wpdb;
+
+		$table = RLM_DB::table( 'sms_logs' );
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$table} WHERE status = %s AND gateway_id = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'sent',
+				'gw_legacy'
+			)
+		);
+	}
+
+	/**
+	 * Repair legacy SMS log entries falsely marked 'sent' with placeholder gateway_id 'gw_legacy'.
+	 * Also corrects matching lead activity notes and recalculates last_contact on each affected lead.
+	 *
+	 * @param string $mode 'mark_failed' or 'delete'.
+	 * @return array{logs_updated:int,logs_deleted:int,activities_updated:int,leads_updated:int}
+	 */
+	public static function repair_fake_sms_logs( $mode = 'mark_failed' ) {
+		global $wpdb;
+
+		$mode       = ( 'delete' === $mode ) ? 'delete' : 'mark_failed';
+		$logs_tbl   = RLM_DB::table( 'sms_logs' );
+		$act_tbl    = RLM_DB::table( 'activities' );
+		$leads_tbl  = RLM_DB::table( 'leads' );
+		$error_note = 'Legacy placeholder gateway_id (gw_legacy) — gateway delivery was not confirmed.';
+
+		$fake_logs = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, lead_id, phone, category, message, created_at FROM {$logs_tbl} WHERE status = %s AND gateway_id = %s ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'sent',
+				'gw_legacy'
+			),
+			ARRAY_A
+		);
+
+		$stats = array(
+			'logs_updated'       => 0,
+			'logs_deleted'       => 0,
+			'activities_updated' => 0,
+			'leads_updated'      => 0,
+		);
+
+		if ( empty( $fake_logs ) ) {
+			return $stats;
+		}
+
+		$affected_lead_ids = array();
+		$fixed_act_ids     = array();
+
+		foreach ( $fake_logs as $log ) {
+			$log_id   = (int) $log['id'];
+			$lead_id  = ! empty( $log['lead_id'] ) ? (int) $log['lead_id'] : 0;
+			$log_date = substr( (string) $log['created_at'], 0, 10 );
+
+			if ( 'delete' === $mode ) {
+				$deleted = $wpdb->delete( $logs_tbl, array( 'id' => $log_id ), array( '%d' ) );
+				if ( $deleted ) {
+					$stats['logs_deleted'] += (int) $deleted;
+				}
+			} else {
+				$updated = $wpdb->update(
+					$logs_tbl,
+					array(
+						'status'     => 'failed',
+						'gateway_id' => '',
+						'error'      => $error_note,
+					),
+					array( 'id' => $log_id ),
+					array( '%s', '%s', '%s' ),
+					array( '%d' )
+				);
+				if ( false !== $updated ) {
+					$stats['logs_updated'] += (int) $updated;
+				}
+			}
+
+			if ( $lead_id > 0 ) {
+				$affected_lead_ids[ $lead_id ] = true;
+
+				// Find the matching fake sms_sent activity note created for this lead on the same day.
+				$like_body = $wpdb->esc_like( 'SMS sent via API' ) . '%';
+				$acts      = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT id, body FROM {$act_tbl} WHERE lead_id = %d AND type = 'sms_sent' AND body LIKE %s AND DATE(created_at) = %s ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+						$lead_id,
+						$like_body,
+						$log_date
+					),
+					ARRAY_A
+				);
+
+				$msg_needle = trim( (string) $log['message'] );
+				foreach ( (array) $acts as $act ) {
+					$act_id = (int) $act['id'];
+					if ( isset( $fixed_act_ids[ $act_id ] ) ) {
+						continue;
+					}
+					$act_body = (string) $act['body'];
+					if ( '' !== $msg_needle && false === strpos( $act_body, $msg_needle ) && count( $acts ) > 1 ) {
+						continue;
+					}
+
+					$new_body = (string) preg_replace( '/^SMS sent via API/i', 'SMS failed via API (not delivered — corrected from gw_legacy)', $act_body );
+					$act_ok   = $wpdb->update(
+						$act_tbl,
+						array(
+							'type' => 'note',
+							'body' => $new_body,
+						),
+						array( 'id' => $act_id ),
+						array( '%s', '%s' ),
+						array( '%d' )
+					);
+					if ( false !== $act_ok ) {
+						$fixed_act_ids[ $act_id ] = true;
+						$stats['activities_updated']++;
+					}
+				}
+			}
+		}
+
+		// Recalculate last_contact for every affected lead from actual remaining outreach activities.
+		foreach ( array_keys( $affected_lead_ids ) as $lead_id ) {
+			$real_last_dt = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT MAX(created_at) FROM {$act_tbl} WHERE lead_id = %d AND type IN ('message_sent', 'email_sent', 'sms_sent', 'call', 'demo')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$lead_id
+				)
+			);
+			$new_last_contact = ( ! empty( $real_last_dt ) && preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) $real_last_dt ) )
+				? substr( (string) $real_last_dt, 0, 10 )
+				: null;
+
+			if ( null === $new_last_contact ) {
+				$wpdb->query(
+					$wpdb->prepare(
+						"UPDATE {$leads_tbl} SET last_contact = NULL WHERE id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+						$lead_id
+					)
+				);
+			} else {
+				$wpdb->update(
+					$leads_tbl,
+					array( 'last_contact' => $new_last_contact ),
+					array( 'id' => $lead_id ),
+					array( '%s' ),
+					array( '%d' )
+				);
+			}
+			$stats['leads_updated']++;
+		}
+
+		RLM_Helpers::audit(
+			'sms_logs_repaired',
+			sprintf(
+				'mode=%s, logs_updated=%d, logs_deleted=%d, activities_updated=%d, leads_updated=%d',
+				$mode,
+				$stats['logs_updated'],
+				$stats['logs_deleted'],
+				$stats['activities_updated'],
+				$stats['leads_updated']
+			)
+		);
+
+		return $stats;
 	}
 }

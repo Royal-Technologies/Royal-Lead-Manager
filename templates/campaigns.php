@@ -5,6 +5,7 @@
  *
  * @package Royal_Lead_Manager
  *
+ * @var string     $active_tab
  * @var bool       $email_enabled
  * @var bool       $sms_enabled
  * @var array[]    $campaigns
@@ -14,12 +15,25 @@
  * @var string[]   $products
  * @var array|null $view_campaign
  * @var array[]    $queue_items
+ * @var array      $sms_stats
+ * @var array      $sms_filters
+ * @var array[]    $sms_logs
+ * @var int        $sms_logs_total
+ * @var int        $legacy_fake_sms_count
+ * @var string[]   $sms_categories
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+$active_tab            = isset( $active_tab ) ? $active_tab : 'campaigns';
+$sms_stats             = isset( $sms_stats ) && is_array( $sms_stats ) ? $sms_stats : array( 'total' => 0, 'sent' => 0, 'failed' => 0, 'sent_today' => 0, 'failed_today' => 0, 'parts_sent' => 0, 'parts_today' => 0 );
+$sms_filters           = isset( $sms_filters ) && is_array( $sms_filters ) ? $sms_filters : array( 'status' => '', 'source' => '', 'category' => '', 'date_from' => '', 'date_to' => '', 'phone' => '' );
+$sms_logs              = isset( $sms_logs ) && is_array( $sms_logs ) ? $sms_logs : array();
+$sms_logs_total        = isset( $sms_logs_total ) ? (int) $sms_logs_total : 0;
+$legacy_fake_sms_count = isset( $legacy_fake_sms_count ) ? (int) $legacy_fake_sms_count : 0;
+$sms_categories    = isset( $sms_categories ) && is_array( $sms_categories ) ? $sms_categories : array();
 $rlm_statuses      = RLM_Settings::get_statuses();
 $rlm_types         = RLM_Settings::get_lead_types();
 $admin_email       = get_option( 'admin_email', '' );
@@ -111,6 +125,186 @@ $primary_sms_label = ! empty( $active_sms_gws )
 		</div>
 	</section>
 <?php else : ?>
+	<div class="rlm-pill-bar" style="margin-bottom:16px;">
+		<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'campaigns' ) ); ?>" class="rlm-pill <?php echo 'campaigns' === $active_tab ? 'is-active' : ''; ?>">
+			<?php esc_html_e( 'All Campaigns', 'royal-lead-manager' ); ?> (<?php echo esc_html( (string) count( $campaigns ) ); ?>)
+		</a>
+		<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'campaigns', array( 'tab' => 'sms_logs' ) ) ); ?>" class="rlm-pill <?php echo 'sms_logs' === $active_tab ? 'is-active' : ''; ?>">
+			<?php esc_html_e( 'SMS Logs', 'royal-lead-manager' ); ?> (<?php echo esc_html( (string) $sms_stats['total'] ); ?>)
+		</a>
+	</div>
+
+	<?php if ( 'sms_logs' === $active_tab ) : ?>
+		<div class="rlm-kpi-grid">
+			<div class="rlm-kpi-card rlm-tone-emerald">
+				<div class="rlm-kpi-label"><?php esc_html_e( 'Sent Today', 'royal-lead-manager' ); ?></div>
+				<div class="rlm-kpi-value"><?php echo esc_html( (string) $sms_stats['sent_today'] ); ?></div>
+				<div class="rlm-kpi-sub"><?php printf( esc_html__( '%d failed today', 'royal-lead-manager' ), (int) $sms_stats['failed_today'] ); ?></div>
+			</div>
+			<div class="rlm-kpi-card rlm-tone-blue">
+				<div class="rlm-kpi-label"><?php esc_html_e( 'Total Sent', 'royal-lead-manager' ); ?></div>
+				<div class="rlm-kpi-value"><?php echo esc_html( (string) $sms_stats['sent'] ); ?></div>
+				<div class="rlm-kpi-sub"><?php printf( esc_html__( '%d total logged', 'royal-lead-manager' ), (int) $sms_stats['total'] ); ?></div>
+			</div>
+			<div class="rlm-kpi-card rlm-tone-rose">
+				<div class="rlm-kpi-label"><?php esc_html_e( 'Failed', 'royal-lead-manager' ); ?></div>
+				<div class="rlm-kpi-value"><?php echo esc_html( (string) $sms_stats['failed'] ); ?></div>
+				<div class="rlm-kpi-sub"><?php printf( esc_html__( '%d today', 'royal-lead-manager' ), (int) $sms_stats['failed_today'] ); ?></div>
+			</div>
+			<div class="rlm-kpi-card rlm-tone-indigo">
+				<div class="rlm-kpi-label"><?php esc_html_e( 'SMS Parts Sent', 'royal-lead-manager' ); ?></div>
+				<div class="rlm-kpi-value"><?php echo esc_html( (string) $sms_stats['parts_sent'] ); ?></div>
+				<div class="rlm-kpi-sub"><?php printf( esc_html__( '%d parts today', 'royal-lead-manager' ), (int) $sms_stats['parts_today'] ); ?></div>
+			</div>
+		</div>
+
+		<?php if ( $legacy_fake_sms_count > 0 && current_user_can( 'manage_options' ) ) : ?>
+			<div class="rlm-card" style="border-left:4px solid #f59e0b;background:#fffbeb;margin-bottom:16px;">
+				<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+					<div>
+						<h3 style="margin:0 0 6px;color:#92400e;">
+							<?php
+							printf(
+								/* translators: %d: number of fake legacy sent SMS logs */
+								esc_html__( '%d Legacy Unconfirmed SMS Log(s) Detected (gateway_id: gw_legacy)', 'royal-lead-manager' ),
+								(int) $legacy_fake_sms_count
+							);
+							?>
+						</h3>
+						<p class="rlm-muted" style="margin:0;color:#78350f;">
+							<?php esc_html_e( 'These entries were marked "sent" with the placeholder gateway_id "gw_legacy" before strict BDWebs response verification was added. Clean them up to fix SMS totals, matching lead activity notes, and each affected lead\'s last_contact date.', 'royal-lead-manager' ); ?>
+						</p>
+					</div>
+					<div class="rlm-btn-group">
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="rlm-js-confirm-form" data-confirm-title="<?php esc_attr_e( 'Mark legacy gw_legacy logs as failed and fix affected leads?', 'royal-lead-manager' ); ?>">
+							<?php wp_nonce_field( 'rlm_repair_fake_sms_logs' ); ?>
+							<input type="hidden" name="rlm_action" value="repair_fake_sms_logs" />
+							<input type="hidden" name="repair_mode" value="mark_failed" />
+							<button type="submit" class="rlm-btn rlm-btn-secondary"><?php esc_html_e( 'Mark Failed & Fix Leads', 'royal-lead-manager' ); ?></button>
+						</form>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="rlm-js-confirm-form" data-confirm-title="<?php esc_attr_e( 'Delete legacy gw_legacy logs and fix affected leads?', 'royal-lead-manager' ); ?>">
+							<?php wp_nonce_field( 'rlm_repair_fake_sms_logs' ); ?>
+							<input type="hidden" name="rlm_action" value="repair_fake_sms_logs" />
+							<input type="hidden" name="repair_mode" value="delete" />
+							<button type="submit" class="rlm-btn rlm-btn-outline" style="color:#be123c;border-color:#fda4af;"><?php esc_html_e( 'Delete Logs & Fix Leads', 'royal-lead-manager' ); ?></button>
+						</form>
+					</div>
+				</div>
+			</div>
+		<?php endif; ?>
+
+		<section class="rlm-card">
+			<div class="rlm-card-header">
+				<div>
+					<h2><?php esc_html_e( 'SMS Logs', 'royal-lead-manager' ); ?> (<?php echo esc_html( (string) $sms_logs_total ); ?>)</h2>
+					<p class="rlm-muted"><?php esc_html_e( 'Delivery log for SMS sent via Campaigns and the REST API (/rlm/v1/sms/send). Showing up to the latest 500 matching entries.', 'royal-lead-manager' ); ?></p>
+				</div>
+				<button type="button" class="rlm-btn rlm-btn-outline rlm-js-sms-balance">
+					<span class="dashicons dashicons-money-alt"></span> <?php esc_html_e( 'Check SMS Balance', 'royal-lead-manager' ); ?>
+				</button>
+			</div>
+
+			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="rlm-filter-bar" style="margin-bottom:16px;">
+				<input type="hidden" name="page" value="rlm-campaigns" />
+				<input type="hidden" name="tab" value="sms_logs" />
+				<input type="text" name="sms_phone" value="<?php echo esc_attr( $sms_filters['phone'] ); ?>" placeholder="<?php esc_attr_e( 'Phone (01XXXXXXXXX)', 'royal-lead-manager' ); ?>" class="rlm-input" />
+				<select name="sms_status" class="rlm-select">
+					<option value=""><?php esc_html_e( 'All Statuses', 'royal-lead-manager' ); ?></option>
+					<option value="sent" <?php selected( $sms_filters['status'], 'sent' ); ?>><?php esc_html_e( 'Sent', 'royal-lead-manager' ); ?></option>
+					<option value="failed" <?php selected( $sms_filters['status'], 'failed' ); ?>><?php esc_html_e( 'Failed', 'royal-lead-manager' ); ?></option>
+				</select>
+				<select name="sms_source" class="rlm-select">
+					<option value=""><?php esc_html_e( 'All Sources', 'royal-lead-manager' ); ?></option>
+					<option value="campaign" <?php selected( $sms_filters['source'], 'campaign' ); ?>><?php esc_html_e( 'Campaign', 'royal-lead-manager' ); ?></option>
+					<option value="api" <?php selected( $sms_filters['source'], 'api' ); ?>><?php esc_html_e( 'REST API', 'royal-lead-manager' ); ?></option>
+				</select>
+				<select name="sms_category" class="rlm-select">
+					<option value=""><?php esc_html_e( 'All Categories', 'royal-lead-manager' ); ?></option>
+					<?php foreach ( $sms_categories as $cat ) : ?>
+						<option value="<?php echo esc_attr( $cat ); ?>" <?php selected( $sms_filters['category'], $cat ); ?>><?php echo esc_html( $cat ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<input type="date" name="sms_from" value="<?php echo esc_attr( $sms_filters['date_from'] ); ?>" class="rlm-input" title="<?php esc_attr_e( 'From date', 'royal-lead-manager' ); ?>" />
+				<input type="date" name="sms_to" value="<?php echo esc_attr( $sms_filters['date_to'] ); ?>" class="rlm-input" title="<?php esc_attr_e( 'To date', 'royal-lead-manager' ); ?>" />
+				<div class="rlm-filter-actions">
+					<button type="submit" class="rlm-btn rlm-btn-primary"><?php esc_html_e( 'Filter', 'royal-lead-manager' ); ?></button>
+					<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'campaigns', array( 'tab' => 'sms_logs' ) ) ); ?>" class="rlm-btn rlm-btn-ghost"><?php esc_html_e( 'Reset', 'royal-lead-manager' ); ?></a>
+				</div>
+			</form>
+
+			<div class="rlm-table-wrap">
+				<table class="rlm-datatable display nowrap" style="width:100%" data-page-length="25">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Date', 'royal-lead-manager' ); ?></th>
+							<th><?php esc_html_e( 'Lead', 'royal-lead-manager' ); ?></th>
+							<th><?php esc_html_e( 'Phone', 'royal-lead-manager' ); ?></th>
+							<th><?php esc_html_e( 'Source / Category', 'royal-lead-manager' ); ?></th>
+							<th><?php esc_html_e( 'Message', 'royal-lead-manager' ); ?></th>
+							<th><?php esc_html_e( 'Parts', 'royal-lead-manager' ); ?></th>
+							<th><?php esc_html_e( 'Gateway', 'royal-lead-manager' ); ?></th>
+							<th><?php esc_html_e( 'Status', 'royal-lead-manager' ); ?></th>
+							<th><?php esc_html_e( 'Error / ID', 'royal-lead-manager' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $sms_logs as $log ) : ?>
+							<?php
+							$is_sent    = ( 'sent' === $log['status'] );
+							$badge_cls  = $is_sent ? 'rlm-badge-success' : 'rlm-badge-danger';
+							$src_label  = 'campaign' === $log['source'] ? __( 'Campaign', 'royal-lead-manager' ) : ( 'api' === $log['source'] ? __( 'REST API', 'royal-lead-manager' ) : ucfirst( (string) $log['source'] ) );
+							$full_msg   = (string) $log['message'];
+							$short_msg  = function_exists( 'mb_strimwidth' ) ? mb_strimwidth( $full_msg, 0, 56, '…', 'UTF-8' ) : substr( $full_msg, 0, 56 );
+							$camp_match = array();
+							$camp_link  = '';
+							if ( 'campaign' === $log['source'] && preg_match( '/^campaign:(\d+)$/', (string) $log['category'], $camp_match ) ) {
+								$camp_link = RLM_Helpers::admin_url( 'campaigns', array( 'view' => (int) $camp_match[1] ) );
+							}
+							?>
+							<tr>
+								<td class="rlm-mono"><?php echo esc_html( $log['date'] ); ?></td>
+								<td>
+									<?php if ( ! empty( $log['lead_id'] ) ) : ?>
+										<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $log['lead_id'] ) ) ); ?>" class="rlm-lead-name">
+											<?php echo esc_html( ! empty( $log['lead_name'] ) ? $log['lead_name'] : '#' . $log['lead_id'] ); ?>
+										</a>
+									<?php else : ?>
+										<span class="rlm-muted">&mdash;</span>
+									<?php endif; ?>
+								</td>
+								<td class="rlm-mono"><?php echo esc_html( $log['phone'] ); ?></td>
+								<td>
+									<span class="rlm-badge rlm-badge-soft"><?php echo esc_html( $src_label ); ?></span>
+									<?php if ( '' !== (string) $log['category'] ) : ?>
+										<div class="rlm-cell-sub">
+											<?php if ( '' !== $camp_link ) : ?>
+												<a href="<?php echo esc_url( $camp_link ); ?>"><?php echo esc_html( $log['category'] ); ?></a>
+											<?php else : ?>
+												<?php echo esc_html( $log['category'] ); ?>
+											<?php endif; ?>
+										</div>
+									<?php endif; ?>
+								</td>
+								<td title="<?php echo esc_attr( $full_msg ); ?>"><?php echo esc_html( $short_msg ); ?></td>
+								<td><?php echo esc_html( (string) $log['parts'] ); ?></td>
+								<td><?php echo esc_html( '' !== (string) $log['gateway'] ? $log['gateway'] : '—' ); ?></td>
+								<td><span class="rlm-badge <?php echo esc_attr( $badge_cls ); ?>"><?php echo esc_html( ucfirst( $log['status'] ) ); ?></span></td>
+								<td>
+									<?php if ( ! empty( $log['error'] ) ) : ?>
+										<span style="color:#be123c;" title="<?php echo esc_attr( $log['error'] ); ?>"><?php echo esc_html( $log['error'] ); ?></span>
+									<?php elseif ( '' !== (string) $log['gateway_id'] ) : ?>
+										<span class="rlm-mono"><?php echo esc_html( $log['gateway_id'] ); ?></span>
+									<?php else : ?>
+										<span class="rlm-muted">&mdash;</span>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</section>
+	<?php else : ?>
 	<section class="rlm-card">
 		<div class="rlm-card-header">
 			<div>
@@ -335,4 +529,5 @@ $primary_sms_label = ! empty( $active_sms_gws )
 			<?php endif; ?>
 		</div>
 	</div>
+	<?php endif; ?>
 <?php endif; ?>

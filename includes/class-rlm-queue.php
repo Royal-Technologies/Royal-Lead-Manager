@@ -272,6 +272,24 @@ class RLM_Queue {
 			if ( ! empty( $res['response'] ) ) {
 				$payload['gateway_response'] = $res['response'];
 			}
+
+			$sms_meta  = RLM_Helpers::calculate_sms_parts( $body );
+			$sms_parts = isset( $payload['parts'] ) ? max( 1, (int) $payload['parts'] ) : max( 1, (int) $sms_meta['parts'] );
+
+			RLM_Campaigns::log_sms(
+				array(
+					'lead_id'      => $lead_id,
+					'phone'        => $phone,
+					'category'     => sprintf( 'campaign:%d', $campaign_id ),
+					'message'      => $body,
+					'parts'        => $sms_parts,
+					'status'       => ! empty( $res['ok'] ) ? 'sent' : 'failed',
+					'gateway_name' => isset( $res['gateway_name'] ) ? (string) $res['gateway_name'] : '',
+					'gateway_id'   => isset( $res['gateway_id'] ) ? (string) $res['gateway_id'] : '',
+					'error'        => empty( $res['ok'] ) ? ( isset( $res['error'] ) ? (string) $res['error'] : __( 'Send failed.', 'royal-lead-manager' ) ) : '',
+					'source'       => 'campaign',
+				)
+			);
 		}
 
 		if ( ! empty( $res['ok'] ) ) {

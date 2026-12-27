@@ -22,6 +22,38 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.27.3',
+				'date'    => '2026-12-27',
+				'changes' => array(
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Updated BDWebs SMS integration to use the official HTTPS endpoint (smsapi.cloudex.top) and documented parameters only (username, password, sender, text, to), with strict HTTP status and JSON status 201 confirmation and real apiMessageId tracking.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Removed the placeholder gw_legacy gateway_id fallback across all SMS providers, stopped retrying POST via GET on timeout/network errors to prevent duplicate sends, and ensured /rlm/v1/sms/status returns balance: null when live balance cannot be fetched.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Added an administrator-only cleanup banner on Campaigns -> SMS Logs to mark failed or delete legacy gw_legacy sent logs while correcting affected lead activity notes and recalculating last_contact.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
+				'version' => '26.12.27.2',
+				'date'    => '2026-12-27',
+				'changes' => array(
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added an SMS Logs tab under Lead Manager -> Campaigns with status, source, category, date, and phone filters, plus an SMS Delivery Overview card on the Dashboard.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Improvement',
+						'text' => __( 'Campaign queue SMS dispatches (sent and failed) are now recorded in wp_rlm_sms_logs alongside REST API sends.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.27.1',
 				'date'    => '2026-12-27',
 				'changes' => array(

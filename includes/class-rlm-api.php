@@ -657,25 +657,29 @@ class RLM_API {
 		$balance          = null;
 		$balance_unit     = 'sms';
 		$currency_balance = null;
+		$balance_error    = null;
 
 		if ( $primary ) {
 			$bal_info         = RLM_Campaigns::inspect_gateway_balance( $primary );
 			$balance          = $bal_info['balance'];
 			$balance_unit     = $bal_info['balance_unit'];
 			$currency_balance = $bal_info['currency_balance'];
+			$balance_error    = ( empty( $bal_info['ok'] ) && ! empty( $bal_info['error'] ) ) ? RLM_Campaigns::sanitize_gateway_error( (string) $bal_info['error'] ) : null;
 		}
 
-		return new WP_REST_Response(
-			array(
-				'enabled'          => (bool) $enabled,
-				'gateway'          => $primary ? (string) $primary['name'] : '',
-				'sender_id'        => $primary ? (string) $primary['sender_id'] : '',
-				'balance'          => $balance,
-				'balance_unit'     => $balance_unit,
-				'currency_balance' => $currency_balance,
-			),
-			200
+		$payload = array(
+			'enabled'          => (bool) $enabled,
+			'gateway'          => $primary ? (string) $primary['name'] : '',
+			'sender_id'        => $primary ? (string) $primary['sender_id'] : '',
+			'balance'          => $balance,
+			'balance_unit'     => $balance_unit,
+			'currency_balance' => $currency_balance,
 		);
+		if ( null !== $balance_error ) {
+			$payload['balance_error'] = $balance_error;
+		}
+
+		return new WP_REST_Response( $payload, 200 );
 	}
 
 	/**
@@ -1022,9 +1026,14 @@ class RLM_API {
 			$is_repeat = isset( $sent_today_map[ $item['phone'] ] );
 			$res       = RLM_Campaigns::send_sms_via_gateway( $item['phone'], $message );
 
-			if ( ! empty( $res['ok'] ) ) {
+			$gw_id_candidate = isset( $res['gateway_id'] ) ? trim( (string) $res['gateway_id'] ) : '';
+			$is_placeholder  = ( 'gw_legacy' === strtolower( $gw_id_candidate ) );
+			$primary_prov    = isset( $primary['provider'] ) ? sanitize_key( (string) $primary['provider'] ) : 'generic';
+			$confirmed_ok    = ! empty( $res['ok'] ) && ! $is_placeholder && ( 'bdwebs' !== $primary_prov || '' !== $gw_id_candidate );
+
+			if ( $confirmed_ok ) {
 				$sent++;
-				$gw_id   = isset( $res['gateway_id'] ) ? (string) $res['gateway_id'] : '';
+				$gw_id   = $gw_id_candidate;
 				$gw_name = isset( $res['gateway_name'] ) && '' !== (string) $res['gateway_name']
 					? (string) $res['gateway_name']
 					: (string) $primary['name'];
@@ -1066,10 +1075,13 @@ class RLM_API {
 				);
 			} else {
 				$failed++;
-				$err_text = ! empty( $res['error'] )
-					? sanitize_text_field( (string) $res['error'] )
-					: __( 'SMS gateway send failed.', 'royal-lead-manager' );
-				$err_text = (string) preg_replace( '/([?&](?:api_key|apikey|password|pass|token|secret)=)[^&\s]+/i', '$1[REDACTED]', $err_text );
+				if ( ! empty( $res['ok'] ) && ( $is_placeholder || '' === $gw_id_candidate ) ) {
+					$err_text = __( 'Gateway did not return a valid message ID; refusing to mark SMS as sent.', 'royal-lead-manager' );
+				} else {
+					$err_text = ! empty( $res['error'] )
+						? RLM_Campaigns::sanitize_gateway_error( (string) $res['error'] )
+						: __( 'SMS gateway send failed.', 'royal-lead-manager' );
+				}
 
 				RLM_Campaigns::log_sms(
 					array(

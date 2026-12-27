@@ -4,7 +4,7 @@ Tags: leads, crm, whatsapp, email campaign, sms, bangladesh
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 26.12.27.1
+Stable tag: 26.12.27.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,11 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 
 == Changelog ==
 
-= December 27, 2026 (26.12.27.1, 26.12.27) =
+= December 27, 2026 (26.12.27.3, 26.12.27.2, 26.12.27.1, 26.12.27) =
+* Fix: Updated BDWebs SMS integration to use official HTTPS endpoints (smsapi.cloudex.top), documented parameters only, strict HTTP + JSON status (201) validation, real apiMessageId extraction (removed gw_legacy placeholder fallback), live-only balance verification returning null on failure, and no duplicate GET retry on network/timeout errors.
+* Fix: Added an administrator-only SMS Logs cleanup action to mark failed or delete legacy gw_legacy "sent" entries while correcting matching lead activity notes and recalculating last_contact.
+* Feature: Added an SMS Logs tab under Lead Manager -> Campaigns with status, source, category, date, and phone filters, plus an SMS Delivery Overview card on the Dashboard.
+* Improvement: Campaign queue SMS dispatches (sent and failed) are now recorded in wp_rlm_sms_logs alongside REST API sends.
 * Feature: Added SMS REST API endpoints under rlm/v1 (GET /sms/status, POST /sms/send with dry_run, opt-out enforcement, balance check, 5 req/min limit, and GET /sms/log).
 * Fix: Fixed a fatal error when saving, updating, or deleting SMS API gateways in Settings (replaced undefined RLM_DB::log_activity call with RLM_Helpers::audit).
 * Fix: Restored eSMS-compatible built-in BDWebs SMS send and balance endpoints so BDWebs SMS works out of the box with just username and password, matching eSMS.
