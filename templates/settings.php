@@ -348,8 +348,11 @@ $wp_role_names       = $wp_roles_obj ? $wp_roles_obj->get_names() : array();
 					<div><span class="rlm-badge rlm-badge-success">GET</span> <code>/rlm/v1/leads/{id}</code> &mdash; <?php esc_html_e( 'Get single lead + activities', 'royal-lead-manager' ); ?></div>
 					<div><span class="rlm-badge rlm-badge-warning">PATCH</span> <code>/rlm/v1/leads/{id}</code> &mdash; <?php esc_html_e( 'Update lead fields', 'royal-lead-manager' ); ?></div>
 					<div><span class="rlm-badge rlm-badge-info">POST</span> <code>/rlm/v1/leads/{id}/activity</code> &mdash; <?php esc_html_e( 'Add activity entry', 'royal-lead-manager' ); ?></div>
-					<div><span class="rlm-badge rlm-badge-success">GET</span> <code>/rlm/v1/batch?count=20</code> &mdash; <?php esc_html_e( 'Pull next non-repeating batch with wa.me URLs', 'royal-lead-manager' ); ?></div>
+					<div><span class="rlm-badge rlm-badge-success">GET</span> <code>/rlm/v1/batch?count=20</code> &mdash; <?php esc_html_e( 'Pull next non-repeating batch with wa.me URLs (POST recommended)', 'royal-lead-manager' ); ?></div>
 					<div><span class="rlm-badge rlm-badge-success">GET</span> <code>/rlm/v1/stats</code> &mdash; <?php esc_html_e( 'Dashboard metrics & 30-day chart data', 'royal-lead-manager' ); ?></div>
+					<div><span class="rlm-badge rlm-badge-success">GET</span> <code>/rlm/v1/sms/status</code> &mdash; <?php esc_html_e( 'Check SMS gateway status, sender ID, and live balance', 'royal-lead-manager' ); ?></div>
+					<div><span class="rlm-badge rlm-badge-info">POST</span> <code>/rlm/v1/sms/send</code> &mdash; <?php esc_html_e( 'Send SMS to lead_ids/phones (supports dry_run, opt-out check, max 100/req, 5 req/min)', 'royal-lead-manager' ); ?></div>
+					<div><span class="rlm-badge rlm-badge-success">GET</span> <code>/rlm/v1/sms/log</code> &mdash; <?php esc_html_e( 'Paginated SMS send log (filter by date_from, date_to, category)', 'royal-lead-manager' ); ?></div>
 				</div>
 			</div>
 		</div>

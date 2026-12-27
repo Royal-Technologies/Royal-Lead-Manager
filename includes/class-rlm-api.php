@@ -103,6 +103,42 @@ class RLM_API {
 				),
 			)
 		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/sms/status',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( __CLASS__, 'get_sms_status' ),
+					'permission_callback' => array( __CLASS__, 'authenticate' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/sms/send',
+			array(
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'send_sms' ),
+					'permission_callback' => array( __CLASS__, 'authenticate_sms_send' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/sms/log',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( __CLASS__, 'get_sms_log' ),
+					'permission_callback' => array( __CLASS__, 'authenticate' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -149,6 +185,67 @@ class RLM_API {
 			return $rate_check;
 		}
 
+		return true;
+	}
+
+	/**
+	 * Authenticate POST /rlm/v1/sms/send with stricter per-minute rate limiting (max 5 req/min).
+	 *
+	 * @param WP_REST_Request $request Incoming request.
+	 * @return true|WP_Error
+	 */
+	public static function authenticate_sms_send( WP_REST_Request $request ) {
+		$auth = self::authenticate( $request );
+		if ( is_wp_error( $auth ) ) {
+			return $auth;
+		}
+
+		$api_key = $request->get_header( 'X-RLM-Key' );
+		if ( empty( $api_key ) ) {
+			$api_key = $request->get_header( 'x-rlm-key' );
+		}
+
+		return self::check_sms_send_rate_limit( (string) $api_key );
+	}
+
+	/**
+	 * Enforce strict per-key rate limit for SMS send endpoint (default: 5 requests per 60 seconds).
+	 *
+	 * @param string $api_key Plaintext API key.
+	 * @return true|WP_Error
+	 */
+	private static function check_sms_send_rate_limit( $api_key ) {
+		$limit  = max( 1, (int) apply_filters( 'rlm_api_sms_rate_limit', 5 ) );
+		$bucket = 'rlm_rl_sms_' . substr( hash( 'sha256', $api_key ), 0, 20 );
+		$data   = get_transient( $bucket );
+
+		if ( ! is_array( $data ) || empty( $data['reset'] ) || $data['reset'] <= time() ) {
+			$data = array(
+				'count' => 1,
+				'reset' => time() + 60,
+			);
+			set_transient( $bucket, $data, 60 );
+			return true;
+		}
+
+		if ( $data['count'] >= $limit ) {
+			$retry_after = max( 1, $data['reset'] - time() );
+			return new WP_Error(
+				'rlm_rate_limited',
+				sprintf(
+					/* translators: %d: seconds to retry */
+					__( 'SMS send rate limit exceeded (max 5 requests per minute). Retry after %d seconds.', 'royal-lead-manager' ),
+					$retry_after
+				),
+				array(
+					'status'      => 429,
+					'retry_after' => $retry_after,
+				)
+			);
+		}
+
+		$data['count']++;
+		set_transient( $bucket, $data, max( 1, $data['reset'] - time() ) );
 		return true;
 	}
 
@@ -514,5 +611,592 @@ class RLM_API {
 			),
 			201
 		);
+	}
+
+	/**
+	 * Extract JSON or form body parameters safely from a REST request.
+	 *
+	 * @param WP_REST_Request $request Incoming request.
+	 * @return array
+	 */
+	private static function get_request_params( WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) || empty( $params ) ) {
+			$params = $request->get_body_params();
+		}
+		return is_array( $params ) ? $params : array();
+	}
+
+	/**
+	 * Parse a boolean parameter strictly from JSON or form input.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return bool
+	 */
+	private static function parse_bool( $value ) {
+		if ( is_bool( $value ) ) {
+			return $value;
+		}
+		if ( is_int( $value ) || is_float( $value ) ) {
+			return 0 !== (int) $value;
+		}
+		return in_array( strtolower( trim( (string) $value ) ), array( '1', 'true', 'yes', 'on' ), true );
+	}
+
+	/**
+	 * GET /rlm/v1/sms/status
+	 * Returns SMS gateway status and live balance without exposing credentials.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public static function get_sms_status() {
+		$enabled         = RLM_Campaigns::is_sms_enabled();
+		$active_gateways = RLM_Settings::get_sms_gateways( true );
+		$primary         = ! empty( $active_gateways ) ? $active_gateways[0] : null;
+
+		$balance          = null;
+		$balance_unit     = 'sms';
+		$currency_balance = null;
+
+		if ( $primary ) {
+			$bal_info         = RLM_Campaigns::inspect_gateway_balance( $primary );
+			$balance          = $bal_info['balance'];
+			$balance_unit     = $bal_info['balance_unit'];
+			$currency_balance = $bal_info['currency_balance'];
+		}
+
+		return new WP_REST_Response(
+			array(
+				'enabled'          => (bool) $enabled,
+				'gateway'          => $primary ? (string) $primary['name'] : '',
+				'sender_id'        => $primary ? (string) $primary['sender_id'] : '',
+				'balance'          => $balance,
+				'balance_unit'     => $balance_unit,
+				'currency_balance' => $currency_balance,
+			),
+			200
+		);
+	}
+
+	/**
+	 * POST /rlm/v1/sms/send
+	 * Send SMS via configured gateway to lead_ids and/or phones with dry-run, deduplication,
+	 * opt-out enforcement, balance check, same-day repeat warning, and activity/log recording.
+	 *
+	 * @param WP_REST_Request $request Incoming request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function send_sms( WP_REST_Request $request ) {
+		if ( ! RLM_Campaigns::is_sms_enabled() ) {
+			return new WP_Error(
+				'rlm_sms_disabled',
+				__( 'Bulk SMS is disabled in Settings. Enable Bulk SMS Campaigns in Settings -> Bulk SMS before sending via API.', 'royal-lead-manager' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$active_gateways = RLM_Settings::get_sms_gateways( true );
+		if ( empty( $active_gateways ) ) {
+			return new WP_Error(
+				'rlm_sms_disabled',
+				__( 'No active SMS gateway is configured. Add and activate an SMS gateway in Settings -> Bulk SMS.', 'royal-lead-manager' ),
+				array( 'status' => 403 )
+			);
+		}
+		$primary = $active_gateways[0];
+
+		$params = self::get_request_params( $request );
+
+		$message = isset( $params['message'] ) ? trim( sanitize_textarea_field( (string) $params['message'] ) ) : '';
+		if ( '' === $message ) {
+			return new WP_Error(
+				'validation_error',
+				__( 'SMS message text is required.', 'royal-lead-manager' ),
+				array( 'status' => 422 )
+			);
+		}
+
+		$has_lead_ids = array_key_exists( 'lead_ids', $params ) && null !== $params['lead_ids'];
+		$has_phones   = array_key_exists( 'phones', $params ) && null !== $params['phones'];
+
+		if ( $has_lead_ids && ! is_array( $params['lead_ids'] ) ) {
+			return new WP_Error(
+				'validation_error',
+				__( 'lead_ids must be an array of lead IDs.', 'royal-lead-manager' ),
+				array( 'status' => 422 )
+			);
+		}
+		if ( $has_phones && ! is_array( $params['phones'] ) ) {
+			return new WP_Error(
+				'validation_error',
+				__( 'phones must be an array of phone numbers.', 'royal-lead-manager' ),
+				array( 'status' => 422 )
+			);
+		}
+
+		$raw_lead_ids = $has_lead_ids ? array_values( $params['lead_ids'] ) : array();
+		$raw_phones   = $has_phones ? array_values( $params['phones'] ) : array();
+
+		if ( empty( $raw_lead_ids ) && empty( $raw_phones ) ) {
+			return new WP_Error(
+				'validation_error',
+				__( 'Provide at least one recipient in lead_ids or phones.', 'royal-lead-manager' ),
+				array( 'status' => 422 )
+			);
+		}
+
+		if ( ( count( $raw_lead_ids ) + count( $raw_phones ) ) > 500 ) {
+			return new WP_Error(
+				'validation_error',
+				__( 'Maximum 100 recipients are allowed per request.', 'royal-lead-manager' ),
+				array(
+					'status'         => 422,
+					'max_recipients' => 100,
+				)
+			);
+		}
+
+		$category     = isset( $params['category'] ) ? substr( sanitize_text_field( (string) $params['category'] ), 0, 100 ) : '';
+		$dry_run      = isset( $params['dry_run'] ) ? self::parse_bool( $params['dry_run'] ) : false;
+		$allow_repeat = isset( $params['allow_repeat'] ) ? self::parse_bool( $params['allow_repeat'] ) : false;
+
+		$eligible        = array();
+		$skipped_results = array();
+		$seen_phones     = array();
+		$seen_lead_ids   = array();
+		$recipient_count = 0;
+
+		// 1. Resolve explicit lead_ids first (regardless of whatsapp_status).
+		foreach ( $raw_lead_ids as $raw_id ) {
+			$lead_id = is_scalar( $raw_id ) ? absint( $raw_id ) : 0;
+			if ( $lead_id <= 0 ) {
+				$recipient_count++;
+				$skipped_results[] = array(
+					'phone'   => null,
+					'lead_id' => null,
+					'status'  => 'skipped',
+					'error'   => 'invalid_lead_id',
+				);
+				continue;
+			}
+			if ( isset( $seen_lead_ids[ $lead_id ] ) ) {
+				continue;
+			}
+			$seen_lead_ids[ $lead_id ] = true;
+
+			$lead = RLM_Leads::get( $lead_id );
+			if ( ! $lead ) {
+				$recipient_count++;
+				$skipped_results[] = array(
+					'phone'   => null,
+					'lead_id' => $lead_id,
+					'status'  => 'skipped',
+					'error'   => 'lead_not_found',
+				);
+				continue;
+			}
+
+			$raw_phone  = isset( $lead['phone'] ) ? (string) $lead['phone'] : '';
+			$normalized = RLM_Helpers::normalize_phone( $raw_phone );
+
+			if ( ! RLM_Helpers::is_valid_bd_phone( $normalized ) ) {
+				$recipient_count++;
+				$skipped_results[] = array(
+					'phone'   => sanitize_text_field( $raw_phone ),
+					'lead_id' => $lead_id,
+					'status'  => 'skipped',
+					'error'   => 'invalid_bd_phone',
+				);
+				continue;
+			}
+
+			if ( isset( $seen_phones[ $normalized ] ) ) {
+				continue;
+			}
+			$seen_phones[ $normalized ] = true;
+			$recipient_count++;
+
+			if ( ! empty( $lead['opt_out'] ) || 'opted_out' === $lead['status'] ) {
+				$skipped_results[] = array(
+					'phone'   => $normalized,
+					'lead_id' => $lead_id,
+					'status'  => 'skipped',
+					'error'   => 'opted_out',
+				);
+				continue;
+			}
+			if ( 'excluded' === $lead['status'] ) {
+				$skipped_results[] = array(
+					'phone'   => $normalized,
+					'lead_id' => $lead_id,
+					'status'  => 'skipped',
+					'error'   => 'excluded',
+				);
+				continue;
+			}
+
+			$eligible[] = array(
+				'phone'   => $normalized,
+				'lead_id' => $lead_id,
+				'lead'    => $lead,
+			);
+		}
+
+		// 2. Resolve raw phones (deduplicating against lead_ids and earlier phones; respecting opted_out/excluded leads).
+		foreach ( $raw_phones as $raw_phone ) {
+			$raw_str    = is_scalar( $raw_phone ) ? trim( sanitize_text_field( (string) $raw_phone ) ) : '';
+			$normalized = RLM_Helpers::normalize_phone( $raw_str );
+
+			if ( ! RLM_Helpers::is_valid_bd_phone( $normalized ) ) {
+				$recipient_count++;
+				$skipped_results[] = array(
+					'phone'   => $raw_str,
+					'lead_id' => null,
+					'status'  => 'skipped',
+					'error'   => 'invalid_bd_phone',
+				);
+				continue;
+			}
+
+			if ( isset( $seen_phones[ $normalized ] ) ) {
+				continue;
+			}
+			$seen_phones[ $normalized ] = true;
+			$recipient_count++;
+
+			$matched_lead = RLM_Leads::find_by_phone( $normalized );
+			if ( $matched_lead ) {
+				$matched_id = (int) $matched_lead['id'];
+				if ( ! empty( $matched_lead['opt_out'] ) || 'opted_out' === $matched_lead['status'] ) {
+					$skipped_results[] = array(
+						'phone'   => $normalized,
+						'lead_id' => $matched_id,
+						'status'  => 'skipped',
+						'error'   => 'opted_out',
+					);
+					continue;
+				}
+				if ( 'excluded' === $matched_lead['status'] ) {
+					$skipped_results[] = array(
+						'phone'   => $normalized,
+						'lead_id' => $matched_id,
+						'status'  => 'skipped',
+						'error'   => 'excluded',
+					);
+					continue;
+				}
+				$eligible[] = array(
+					'phone'   => $normalized,
+					'lead_id' => $matched_id,
+					'lead'    => $matched_lead,
+				);
+			} else {
+				$eligible[] = array(
+					'phone'   => $normalized,
+					'lead_id' => null,
+					'lead'    => null,
+				);
+			}
+		}
+
+		// Enforce maximum 100 unique recipients per request.
+		if ( $recipient_count > 100 ) {
+			return new WP_Error(
+				'validation_error',
+				__( 'Maximum 100 recipients are allowed per request.', 'royal-lead-manager' ),
+				array(
+					'status'         => 422,
+					'max_recipients' => 100,
+					'provided'       => $recipient_count,
+				)
+			);
+		}
+
+		// Message parts, same-day duplicate check, and balance check.
+		$sms_meta      = RLM_Helpers::calculate_sms_parts( $message );
+		$parts_per_sms = max( 1, (int) $sms_meta['parts'] );
+		$total_parts   = count( $eligible ) * $parts_per_sms;
+
+		$eligible_phones = array();
+		foreach ( $eligible as $item ) {
+			$eligible_phones[] = $item['phone'];
+		}
+		$sent_today_phones = RLM_Campaigns::get_phones_sent_today( $eligible_phones );
+		$sent_today_map    = array_flip( $sent_today_phones );
+
+		$warnings = array();
+		if ( ! $allow_repeat ) {
+			foreach ( $eligible as $item ) {
+				if ( isset( $sent_today_map[ $item['phone'] ] ) ) {
+					$warnings[] = sprintf(
+						/* translators: %s: phone number */
+						__( '%s already received an SMS today.', 'royal-lead-manager' ),
+						$item['phone']
+					);
+				}
+			}
+		}
+
+		$bal_info       = RLM_Campaigns::inspect_gateway_balance( $primary );
+		$unit_price     = (float) $bal_info['unit_price'];
+		$estimated_cost = $unit_price > 0 ? round( $total_parts * $unit_price, 4 ) : null;
+
+		$sufficient_balance = null;
+		if ( 0 === count( $eligible ) ) {
+			$sufficient_balance = true;
+		} elseif ( ! empty( $bal_info['ok'] ) && null !== $bal_info['balance'] ) {
+			if ( 'sms' === $bal_info['balance_unit'] ) {
+				$sufficient_balance = ( $bal_info['balance'] > 0 && $bal_info['balance'] >= $total_parts );
+				if ( $sufficient_balance && null !== $bal_info['currency_balance'] && $unit_price > 0 ) {
+					$sufficient_balance = ( $bal_info['currency_balance'] >= $estimated_cost );
+				}
+			} elseif ( null !== $bal_info['currency_balance'] ) {
+				$sufficient_balance = ( $bal_info['currency_balance'] > 0 );
+				if ( $sufficient_balance && $unit_price > 0 ) {
+					$sufficient_balance = ( $bal_info['currency_balance'] >= $estimated_cost );
+				}
+			}
+		}
+
+		// Dry-run mode: return full calculation without sending or writing DB records.
+		if ( $dry_run ) {
+			$dry_results = array();
+			foreach ( $eligible as $item ) {
+				$entry = array(
+					'phone'   => $item['phone'],
+					'lead_id' => $item['lead_id'],
+					'status'  => 'ready',
+				);
+				if ( ! $allow_repeat && isset( $sent_today_map[ $item['phone'] ] ) ) {
+					$entry['warning'] = 'already_sent_today';
+				}
+				$dry_results[] = $entry;
+			}
+			$dry_results = array_merge( $dry_results, $skipped_results );
+
+			return new WP_REST_Response(
+				array(
+					'dry_run'            => true,
+					'would_send'         => count( $eligible ),
+					'skipped'            => count( $skipped_results ),
+					'message_chars'      => (int) $sms_meta['chars'],
+					'message_encoding'   => (string) $sms_meta['encoding'],
+					'message_parts'      => $parts_per_sms,
+					'total_sms_parts'    => $total_parts,
+					'unit_price'         => $unit_price > 0 ? $unit_price : null,
+					'estimated_cost'     => $estimated_cost,
+					'balance'            => $bal_info['balance'],
+					'balance_unit'       => $bal_info['balance_unit'],
+					'currency_balance'   => $bal_info['currency_balance'],
+					'sufficient_balance' => $sufficient_balance,
+					'warnings'           => $warnings,
+					'results'            => $dry_results,
+				),
+				200
+			);
+		}
+
+		// Reject when balance is known and insufficient.
+		if ( count( $eligible ) > 0 && false === $sufficient_balance ) {
+			return new WP_Error(
+				'rlm_sms_no_balance',
+				__( 'Insufficient SMS gateway balance to send this request.', 'royal-lead-manager' ),
+				array(
+					'status'           => 402,
+					'balance'          => $bal_info['balance'],
+					'balance_unit'     => $bal_info['balance_unit'],
+					'currency_balance' => $bal_info['currency_balance'],
+					'required_parts'   => $total_parts,
+					'estimated_cost'   => $estimated_cost,
+				)
+			);
+		}
+
+		// Live dispatch loop.
+		$sent         = 0;
+		$failed       = 0;
+		$send_results = array();
+		$today        = RLM_Helpers::today();
+
+		foreach ( $eligible as $item ) {
+			$is_repeat = isset( $sent_today_map[ $item['phone'] ] );
+			$res       = RLM_Campaigns::send_sms_via_gateway( $item['phone'], $message );
+
+			if ( ! empty( $res['ok'] ) ) {
+				$sent++;
+				$gw_id   = isset( $res['gateway_id'] ) ? (string) $res['gateway_id'] : '';
+				$gw_name = isset( $res['gateway_name'] ) && '' !== (string) $res['gateway_name']
+					? (string) $res['gateway_name']
+					: (string) $primary['name'];
+
+				RLM_Campaigns::log_sms(
+					array(
+						'lead_id'      => $item['lead_id'],
+						'phone'        => $item['phone'],
+						'category'     => $category,
+						'message'      => $message,
+						'parts'        => $parts_per_sms,
+						'status'       => 'sent',
+						'gateway_name' => $gw_name,
+						'gateway_id'   => $gw_id,
+						'error'        => '',
+						'source'       => 'api',
+					)
+				);
+
+				if ( ! empty( $item['lead_id'] ) ) {
+					$note = '' !== $category
+						? sprintf( 'SMS sent via API, category: %s, message: %s', $category, $message )
+						: sprintf( 'SMS sent via API, message: %s', $message );
+
+					RLM_Leads::add_activity( (int) $item['lead_id'], 'sms_sent', $note, 0 );
+
+					$lead_update = array( 'last_contact' => $today );
+					if ( ! empty( $item['lead'] ) && isset( $item['lead']['status'] ) && 'new' === $item['lead']['status'] ) {
+						$lead_update['status'] = 'contacted';
+					}
+					RLM_Leads::update( (int) $item['lead_id'], $lead_update );
+				}
+
+				$res_entry = array(
+					'phone'      => $item['phone'],
+					'lead_id'    => $item['lead_id'],
+					'status'     => 'sent',
+					'gateway_id' => $gw_id,
+				);
+			} else {
+				$failed++;
+				$err_text = ! empty( $res['error'] )
+					? sanitize_text_field( (string) $res['error'] )
+					: __( 'SMS gateway send failed.', 'royal-lead-manager' );
+				$err_text = (string) preg_replace( '/([?&](?:api_key|apikey|password|pass|token|secret)=)[^&\s]+/i', '$1[REDACTED]', $err_text );
+
+				RLM_Campaigns::log_sms(
+					array(
+						'lead_id'      => $item['lead_id'],
+						'phone'        => $item['phone'],
+						'category'     => $category,
+						'message'      => $message,
+						'parts'        => $parts_per_sms,
+						'status'       => 'failed',
+						'gateway_name' => (string) $primary['name'],
+						'gateway_id'   => '',
+						'error'        => $err_text,
+						'source'       => 'api',
+					)
+				);
+
+				$res_entry = array(
+					'phone'   => $item['phone'],
+					'lead_id' => $item['lead_id'],
+					'status'  => 'failed',
+					'error'   => $err_text,
+				);
+			}
+
+			if ( $is_repeat && ! $allow_repeat ) {
+				$res_entry['warning'] = 'already_sent_today';
+			}
+			$send_results[] = $res_entry;
+		}
+
+		$all_results = array_merge( $send_results, $skipped_results );
+
+		RLM_Helpers::audit(
+			'api_sms_send',
+			sprintf(
+				'sent=%d, failed=%d, skipped=%d, category=%s',
+				$sent,
+				$failed,
+				count( $skipped_results ),
+				'' !== $category ? $category : 'none'
+			),
+			0
+		);
+
+		$balance_after = $bal_info['balance'];
+		if ( $sent > 0 ) {
+			$after_info    = RLM_Campaigns::inspect_gateway_balance( $primary );
+			$balance_after = ! empty( $after_info['ok'] ) ? $after_info['balance'] : null;
+		}
+
+		$response_body = array(
+			'sent'          => $sent,
+			'failed'        => $failed,
+			'skipped'       => count( $skipped_results ),
+			'results'       => $all_results,
+			'balance_after' => $balance_after,
+		);
+
+		if ( ! empty( $warnings ) ) {
+			$response_body['warnings'] = $warnings;
+		}
+
+		return new WP_REST_Response( $response_body, 200 );
+	}
+
+	/**
+	 * GET /rlm/v1/sms/log
+	 * Returns paginated recent SMS send log entries with optional filters.
+	 *
+	 * @param WP_REST_Request $request Incoming request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function get_sms_log( WP_REST_Request $request ) {
+		$raw_from = $request->get_param( 'date_from' );
+		$raw_to   = $request->get_param( 'date_to' );
+
+		$date_from = '';
+		if ( null !== $raw_from && '' !== trim( (string) $raw_from ) ) {
+			$date_from = RLM_Helpers::sanitize_date( (string) $raw_from );
+			if ( '' === $date_from ) {
+				return new WP_Error(
+					'validation_error',
+					__( 'date_from must be a valid date in YYYY-MM-DD format.', 'royal-lead-manager' ),
+					array( 'status' => 422 )
+				);
+			}
+		}
+
+		$date_to = '';
+		if ( null !== $raw_to && '' !== trim( (string) $raw_to ) ) {
+			$date_to = RLM_Helpers::sanitize_date( (string) $raw_to );
+			if ( '' === $date_to ) {
+				return new WP_Error(
+					'validation_error',
+					__( 'date_to must be a valid date in YYYY-MM-DD format.', 'royal-lead-manager' ),
+					array( 'status' => 422 )
+				);
+			}
+		}
+
+		$args = array(
+			'per_page'  => $request->get_param( 'per_page' ) ? absint( $request->get_param( 'per_page' ) ) : 25,
+			'page'      => $request->get_param( 'page' ) ? absint( $request->get_param( 'page' ) ) : 1,
+			'date_from' => $date_from,
+			'date_to'   => $date_to,
+			'category'  => $request->get_param( 'category' ) ? sanitize_text_field( (string) $request->get_param( 'category' ) ) : '',
+			'status'    => $request->get_param( 'status' ) ? sanitize_key( (string) $request->get_param( 'status' ) ) : '',
+			'phone'     => $request->get_param( 'phone' ) ? sanitize_text_field( (string) $request->get_param( 'phone' ) ) : '',
+			'lead_id'   => $request->get_param( 'lead_id' ) ? absint( $request->get_param( 'lead_id' ) ) : 0,
+		);
+
+		$result = RLM_Campaigns::query_sms_logs( $args );
+
+		$response = new WP_REST_Response(
+			array(
+				'data' => $result['items'],
+				'meta' => array(
+					'total'       => $result['total'],
+					'page'        => $result['page'],
+					'per_page'    => $result['per_page'],
+					'total_pages' => $result['total_pages'],
+				),
+			),
+			200
+		);
+		$response->header( 'X-WP-Total', (string) $result['total'] );
+		$response->header( 'X-WP-TotalPages', (string) $result['total_pages'] );
+		return $response;
 	}
 }

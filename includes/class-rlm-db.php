@@ -34,6 +34,7 @@ class RLM_DB {
 			self::table( 'templates' ),
 			self::table( 'campaigns' ),
 			self::table( 'queue' ),
+			self::table( 'sms_logs' ),
 		);
 	}
 
@@ -52,6 +53,7 @@ class RLM_DB {
 		$templates  = self::table( 'templates' );
 		$campaigns  = self::table( 'campaigns' );
 		$queue      = self::table( 'queue' );
+		$sms_logs   = self::table( 'sms_logs' );
 
 		$sql_leads = "CREATE TABLE {$leads} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -154,11 +156,33 @@ class RLM_DB {
 			KEY sent_at (sent_at)
 		) {$charset_collate};";
 
+		$sql_sms_logs = "CREATE TABLE {$sms_logs} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			lead_id bigint(20) unsigned NULL DEFAULT NULL,
+			phone varchar(32) NOT NULL,
+			category varchar(100) NOT NULL DEFAULT '',
+			message text NOT NULL,
+			parts smallint(5) unsigned NOT NULL DEFAULT 1,
+			status varchar(20) NOT NULL DEFAULT 'sent',
+			gateway_name varchar(120) NOT NULL DEFAULT '',
+			gateway_id varchar(120) NOT NULL DEFAULT '',
+			error text NULL,
+			source varchar(32) NOT NULL DEFAULT 'api',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY lead_id (lead_id),
+			KEY phone (phone),
+			KEY category (category),
+			KEY status (status),
+			KEY created_at (created_at)
+		) {$charset_collate};";
+
 		dbDelta( $sql_leads );
 		dbDelta( $sql_activities );
 		dbDelta( $sql_templates );
 		dbDelta( $sql_campaigns );
 		dbDelta( $sql_queue );
+		dbDelta( $sql_sms_logs );
 	}
 
 	/**

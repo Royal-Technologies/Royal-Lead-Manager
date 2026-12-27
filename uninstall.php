@@ -24,6 +24,7 @@ $rlm_tables = array(
 	$wpdb->prefix . 'rlm_templates',
 	$wpdb->prefix . 'rlm_campaigns',
 	$wpdb->prefix . 'rlm_queue',
+	$wpdb->prefix . 'rlm_sms_logs',
 );
 
 foreach ( $rlm_tables as $rlm_table ) {

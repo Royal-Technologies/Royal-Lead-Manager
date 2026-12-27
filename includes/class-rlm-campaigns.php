@@ -640,10 +640,51 @@ class RLM_Campaigns {
 		}
 
 		return array(
-			'ok'       => false,
-			'error'    => implode( ' | ', $errors ),
-			'response' => '',
+			'ok'           => false,
+			'error'        => implode( ' | ', $errors ),
+			'response'     => '',
+			'gateway_id'   => '',
+			'gateway_name' => '',
 		);
+	}
+
+	/**
+	 * Extract a provider message or transaction ID from a gateway response.
+	 *
+	 * @param string     $body Raw response body.
+	 * @param array|null $json Decoded JSON array or null.
+	 * @param array      $gw   Gateway config array.
+	 * @return string
+	 */
+	private static function extract_gateway_message_id( $body, $json, $gw ) {
+		if ( is_array( $json ) ) {
+			$candidates = array(
+				isset( $json['message_id'] ) ? $json['message_id'] : null,
+				isset( $json['msgid'] ) ? $json['msgid'] : null,
+				isset( $json['msg_id'] ) ? $json['msg_id'] : null,
+				isset( $json['trxnId'] ) ? $json['trxnId'] : null,
+				isset( $json['transaction_id'] ) ? $json['transaction_id'] : null,
+				isset( $json['request_id'] ) ? $json['request_id'] : null,
+				isset( $json['campaign_id'] ) ? $json['campaign_id'] : null,
+				isset( $json['id'] ) ? $json['id'] : null,
+				isset( $json['data']['request_id'] ) ? $json['data']['request_id'] : null,
+				isset( $json['data']['message_id'] ) ? $json['data']['message_id'] : null,
+				isset( $json['data']['id'] ) ? $json['data']['id'] : null,
+				isset( $json['Data'][0]['MessageId'] ) ? $json['Data'][0]['MessageId'] : null,
+			);
+			foreach ( $candidates as $cand ) {
+				if ( is_scalar( $cand ) && '' !== trim( (string) $cand ) ) {
+					return substr( sanitize_text_field( trim( (string) $cand ) ), 0, 120 );
+				}
+			}
+		}
+
+		$trimmed = trim( wp_strip_all_tags( (string) $body ) );
+		if ( preg_match( '/^(?:OK\s*[:\-]\s*)?([A-Za-z0-9_\-]{3,64})$/i', $trimmed, $m ) && 'OK' !== strtoupper( $m[1] ) ) {
+			return sanitize_text_field( $m[1] );
+		}
+
+		return isset( $gw['id'] ) ? sanitize_key( (string) $gw['id'] ) : '';
 	}
 
 	/**
@@ -652,10 +693,11 @@ class RLM_Campaigns {
 	 * @param array  $gw      Gateway configuration array.
 	 * @param string $phone   Recipient phone.
 	 * @param string $message Unicode / Bangla message text.
-	 * @return array{ok:bool,error:string,response:string}
+	 * @return array{ok:bool,error:string,response:string,gateway_id:string,gateway_name:string}
 	 */
 	public static function send_sms_with_config( $gw, $phone, $message ) {
 		$provider   = sanitize_key( (string) ( isset( $gw['provider'] ) ? $gw['provider'] : 'generic' ) );
+		$gw_name    = isset( $gw['name'] ) && '' !== trim( (string) $gw['name'] ) ? sanitize_text_field( (string) $gw['name'] ) : RLM_Settings::sms_provider_short_label( $provider );
 		$username   = trim( (string) ( isset( $gw['username'] ) ? $gw['username'] : '' ) );
 		$api_key    = trim( (string) ( isset( $gw['api_key'] ) ? $gw['api_key'] : '' ) );
 		$sender_id  = trim( (string) ( isset( $gw['sender_id'] ) ? $gw['sender_id'] : '' ) );
@@ -668,7 +710,7 @@ class RLM_Campaigns {
 		// Provider: Alpha SMS (sms.net.bd)
 		if ( 'alpha' === $provider ) {
 			if ( '' === $api_key ) {
-				return array( 'ok' => false, 'error' => __( 'Alpha SMS API key is not configured.', 'royal-lead-manager' ), 'response' => '' );
+				return array( 'ok' => false, 'error' => __( 'Alpha SMS API key is not configured.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$params = array(
 				'api_key' => $api_key,
@@ -681,22 +723,24 @@ class RLM_Campaigns {
 			$url      = 'https://api.sms.net.bd/sendsms?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
 			$response = wp_remote_get( $url, array( 'timeout' => 20, 'sslverify' => true ) );
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '' );
+				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$json = json_decode( $body, true );
 			$ok   = ( 200 === (int) wp_remote_retrieve_response_code( $response ) ) && is_array( $json ) && isset( $json['error'] ) && 0 === (int) $json['error'];
 			return array(
-				'ok'       => $ok,
-				'error'    => $ok ? '' : ( isset( $json['msg'] ) ? sanitize_text_field( (string) $json['msg'] ) : substr( $body, 0, 180 ) ),
-				'response' => substr( $body, 0, 255 ),
+				'ok'           => $ok,
+				'error'        => $ok ? '' : ( isset( $json['msg'] ) ? sanitize_text_field( (string) $json['msg'] ) : substr( $body, 0, 180 ) ),
+				'response'     => substr( $body, 0, 255 ),
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json, $gw ) : '',
+				'gateway_name' => $gw_name,
 			);
 		}
 
 		// Provider: MimSMS (api.mimsms.com)
 		if ( 'mimsms' === $provider ) {
 			if ( '' === $username || '' === $api_key ) {
-				return array( 'ok' => false, 'error' => __( 'MimSMS username or API key is missing.', 'royal-lead-manager' ), 'response' => '' );
+				return array( 'ok' => false, 'error' => __( 'MimSMS username or API key is missing.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$payload = array(
 				'UserName'        => $username,
@@ -720,29 +764,31 @@ class RLM_Campaigns {
 				)
 			);
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '' );
+				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$json = json_decode( $body, true );
 			$ok   = is_array( $json ) && isset( $json['statusCode'] ) && '200' === (string) $json['statusCode'];
 			return array(
-				'ok'       => $ok,
-				'error'    => $ok ? '' : ( isset( $json['responseResult'] ) ? sanitize_text_field( (string) $json['responseResult'] ) : substr( $body, 0, 180 ) ),
-				'response' => substr( $body, 0, 255 ),
+				'ok'           => $ok,
+				'error'        => $ok ? '' : ( isset( $json['responseResult'] ) ? sanitize_text_field( (string) $json['responseResult'] ) : substr( $body, 0, 180 ) ),
+				'response'     => substr( $body, 0, 255 ),
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json, $gw ) : '',
+				'gateway_name' => $gw_name,
 			);
 		}
 
 		// Provider: BDWebs SMS (bdwebs.com — eSMS-compatible default endpoint)
 		if ( 'bdwebs' === $provider ) {
 			if ( '' === $username || '' === $api_key ) {
-				return array( 'ok' => false, 'error' => __( 'BDWebs SMS username or password is missing.', 'royal-lead-manager' ), 'response' => '' );
+				return array( 'ok' => false, 'error' => __( 'BDWebs SMS username or password is missing.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$endpoint = trim( (string) ( isset( $gw['api_url'] ) ? $gw['api_url'] : '' ) );
 			if ( '' === $endpoint ) {
 				$endpoint = self::BDWEBS_API_ENDPOINT;
 			}
 			if ( ! preg_match( '/^https?:\/\//i', $endpoint ) ) {
-				return array( 'ok' => false, 'error' => __( 'BDWebs SMS API endpoint URL must start with http:// or https://.', 'royal-lead-manager' ), 'response' => '' );
+				return array( 'ok' => false, 'error' => __( 'BDWebs SMS API endpoint URL must start with http:// or https://.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$params = array(
 				'username' => $username,
@@ -773,23 +819,25 @@ class RLM_Campaigns {
 				);
 			}
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '' );
+				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$code = (int) wp_remote_retrieve_response_code( $response );
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$json = json_decode( $body, true );
 			$ok   = self::is_bdwebs_success( $code, $body, $json );
 			return array(
-				'ok'       => $ok,
-				'error'    => $ok ? '' : substr( wp_strip_all_tags( $body ), 0, 180 ),
-				'response' => substr( $body, 0, 255 ),
+				'ok'           => $ok,
+				'error'        => $ok ? '' : substr( wp_strip_all_tags( $body ), 0, 180 ),
+				'response'     => substr( $body, 0, 255 ),
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json, $gw ) : '',
+				'gateway_name' => $gw_name,
 			);
 		}
 
 		// Provider: GreenWeb SMS (greenweb.com.bd)
 		if ( 'greenweb' === $provider ) {
 			if ( '' === $api_key ) {
-				return array( 'ok' => false, 'error' => __( 'GreenWeb API token is not configured.', 'royal-lead-manager' ), 'response' => '' );
+				return array( 'ok' => false, 'error' => __( 'GreenWeb API token is not configured.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$url      = 'https://api.greenweb.com.bd/api.php?' . http_build_query(
 				array(
@@ -803,22 +851,24 @@ class RLM_Campaigns {
 			);
 			$response = wp_remote_get( $url, array( 'timeout' => 20, 'sslverify' => true ) );
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '' );
+				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$code = (int) wp_remote_retrieve_response_code( $response );
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$ok   = ( $code >= 200 && $code < 300 ) && ( 'OK' === strtoupper( $body ) || ( is_numeric( $body ) && (int) $body > 0 ) );
 			return array(
-				'ok'       => $ok,
-				'error'    => $ok ? '' : substr( $body, 0, 180 ),
-				'response' => substr( $body, 0, 255 ),
+				'ok'           => $ok,
+				'error'        => $ok ? '' : substr( $body, 0, 180 ),
+				'response'     => substr( $body, 0, 255 ),
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, null, $gw ) : '',
+				'gateway_name' => $gw_name,
 			);
 		}
 
 		// Provider: SMSQ (smsq.com.bd)
 		if ( 'smsq' === $provider ) {
 			if ( '' === $api_key ) {
-				return array( 'ok' => false, 'error' => __( 'SMSQ API key is not configured.', 'royal-lead-manager' ), 'response' => '' );
+				return array( 'ok' => false, 'error' => __( 'SMSQ API key is not configured.', 'royal-lead-manager' ), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$url      = 'https://api.smsq.com.bd/sms/send?' . http_build_query(
 				array(
@@ -833,15 +883,17 @@ class RLM_Campaigns {
 			);
 			$response = wp_remote_get( $url, array( 'timeout' => 20, 'sslverify' => true ) );
 			if ( is_wp_error( $response ) ) {
-				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '' );
+				return array( 'ok' => false, 'error' => $response->get_error_message(), 'response' => '', 'gateway_id' => '', 'gateway_name' => $gw_name );
 			}
 			$body = trim( (string) wp_remote_retrieve_body( $response ) );
 			$json = json_decode( $body, true );
 			$ok   = ( 200 === (int) wp_remote_retrieve_response_code( $response ) ) && is_array( $json ) && isset( $json['status'] ) && 'success' === strtolower( (string) $json['status'] );
 			return array(
-				'ok'       => $ok,
-				'error'    => $ok ? '' : substr( $body, 0, 180 ),
-				'response' => substr( $body, 0, 255 ),
+				'ok'           => $ok,
+				'error'        => $ok ? '' : substr( $body, 0, 180 ),
+				'response'     => substr( $body, 0, 255 ),
+				'gateway_id'   => $ok ? self::extract_gateway_message_id( $body, $json, $gw ) : '',
+				'gateway_name' => $gw_name,
 			);
 		}
 
@@ -857,9 +909,11 @@ class RLM_Campaigns {
 
 		if ( '' === $api_url || ! preg_match( '/^https?:\/\//i', $api_url ) ) {
 			return array(
-				'ok'       => false,
-				'error'    => __( 'SMS Gateway URL is not configured.', 'royal-lead-manager' ),
-				'response' => '',
+				'ok'           => false,
+				'error'        => __( 'SMS Gateway URL is not configured.', 'royal-lead-manager' ),
+				'response'     => '',
+				'gateway_id'   => '',
+				'gateway_name' => $gw_name,
 			);
 		}
 
@@ -900,7 +954,8 @@ class RLM_Campaigns {
 		);
 
 		if ( 'GET' === $method ) {
-			$response = wp_remote_get( add_query_arg( $params, $api_url ), $req_args );
+			$sep      = false !== strpos( $api_url, '?' ) ? '&' : '?';
+			$response = wp_safe_remote_get( $api_url . $sep . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 ), $req_args );
 		} else {
 			if ( 'json' === $format ) {
 				$req_args['headers'] = array( 'Content-Type' => 'application/json; charset=utf-8' );
@@ -908,14 +963,16 @@ class RLM_Campaigns {
 			} else {
 				$req_args['body'] = $params;
 			}
-			$response = wp_remote_post( $api_url, $req_args );
+			$response = wp_safe_remote_post( $api_url, $req_args );
 		}
 
 		if ( is_wp_error( $response ) ) {
 			return array(
-				'ok'       => false,
-				'error'    => $response->get_error_message(),
-				'response' => '',
+				'ok'           => false,
+				'error'        => $response->get_error_message(),
+				'response'     => '',
+				'gateway_id'   => '',
+				'gateway_name' => $gw_name,
 			);
 		}
 
@@ -924,14 +981,16 @@ class RLM_Campaigns {
 
 		if ( $code < 200 || $code >= 300 ) {
 			return array(
-				'ok'       => false,
-				'error'    => sprintf(
+				'ok'           => false,
+				'error'        => sprintf(
 					/* translators: 1: HTTP code, 2: response snippet */
 					__( 'SMS gateway HTTP %1$d: %2$s', 'royal-lead-manager' ),
 					$code,
 					substr( $body, 0, 180 )
 				),
-				'response' => $body,
+				'response'     => $body,
+				'gateway_id'   => '',
+				'gateway_name' => $gw_name,
 			);
 		}
 
@@ -939,24 +998,30 @@ class RLM_Campaigns {
 		if ( is_array( $json ) ) {
 			if ( isset( $json['status'] ) && in_array( strtolower( (string) $json['status'] ), array( 'error', 'failed', 'fail' ), true ) ) {
 				return array(
-					'ok'       => false,
-					'error'    => isset( $json['message'] ) ? sanitize_text_field( (string) $json['message'] ) : substr( $body, 0, 180 ),
-					'response' => $body,
+					'ok'           => false,
+					'error'        => isset( $json['message'] ) ? sanitize_text_field( (string) $json['message'] ) : substr( $body, 0, 180 ),
+					'response'     => $body,
+					'gateway_id'   => '',
+					'gateway_name' => $gw_name,
 				);
 			}
 			if ( isset( $json['response_code'] ) && (int) $json['response_code'] >= 400 ) {
 				return array(
-					'ok'       => false,
-					'error'    => isset( $json['error_message'] ) ? sanitize_text_field( (string) $json['error_message'] ) : substr( $body, 0, 180 ),
-					'response' => $body,
+					'ok'           => false,
+					'error'        => isset( $json['error_message'] ) ? sanitize_text_field( (string) $json['error_message'] ) : substr( $body, 0, 180 ),
+					'response'     => $body,
+					'gateway_id'   => '',
+					'gateway_name' => $gw_name,
 				);
 			}
 		}
 
 		return array(
-			'ok'       => true,
-			'error'    => '',
-			'response' => substr( $body, 0, 255 ),
+			'ok'           => true,
+			'error'        => '',
+			'response'     => substr( $body, 0, 255 ),
+			'gateway_id'   => self::extract_gateway_message_id( $body, $json, $gw ),
+			'gateway_name' => $gw_name,
 		);
 	}
 
@@ -1192,6 +1257,230 @@ class RLM_Campaigns {
 			'balance'    => $bal,
 			'error'      => '',
 			'gateway_id' => $gw_id,
+		);
+	}
+
+	/**
+	 * Fetch and normalize live balance details for API status & pre-send balance checks.
+	 * Never exposes gateway secrets.
+	 *
+	 * @param array|null $gw Primary gateway config (auto-resolved if null).
+	 * @return array{ok:bool,balance:int|float|null,balance_unit:string,currency_balance:float|null,unit_price:float,raw:string,error:string}
+	 */
+	public static function inspect_gateway_balance( $gw = null ) {
+		if ( null === $gw ) {
+			$active = RLM_Settings::get_sms_gateways( true );
+			$gw     = ! empty( $active ) ? $active[0] : null;
+		}
+
+		$unit_price = ( $gw && isset( $gw['price'] ) && '' !== trim( (string) $gw['price'] ) )
+			? max( 0.0, (float) $gw['price'] )
+			: max( 0.0, (float) RLM_Settings::get_effective_sms_price() );
+
+		$empty = array(
+			'ok'               => false,
+			'balance'          => null,
+			'balance_unit'     => 'sms',
+			'currency_balance' => null,
+			'unit_price'       => $unit_price,
+			'raw'              => '',
+			'error'            => '',
+		);
+
+		if ( ! $gw || ! RLM_Settings::sms_gateway_supports_balance( $gw ) ) {
+			return $empty;
+		}
+
+		$res = self::check_sms_balance( isset( $gw['id'] ) ? (string) $gw['id'] : '' );
+		if ( empty( $res['ok'] ) ) {
+			$empty['error'] = isset( $res['error'] ) ? (string) $res['error'] : '';
+			return $empty;
+		}
+
+		$raw = trim( (string) $res['balance'] );
+		if ( ! preg_match( '/-?\d+(?:\.\d+)?/', $raw, $m ) ) {
+			$empty['raw'] = $raw;
+			return $empty;
+		}
+
+		$num               = (float) $m[0];
+		$provider          = isset( $gw['provider'] ) ? sanitize_key( (string) $gw['provider'] ) : 'generic';
+		$is_currency_gw    = in_array( $provider, array( 'alpha', 'mimsms', 'bdwebs' ), true )
+			|| (bool) preg_match( '/\b(bdt|tk|taka|usd)\b/i', $raw );
+
+		if ( $is_currency_gw ) {
+			$currency_balance = round( $num, 2 );
+			if ( $unit_price > 0 ) {
+				return array(
+					'ok'               => true,
+					'balance'          => max( 0, (int) floor( $num / $unit_price ) ),
+					'balance_unit'     => 'sms',
+					'currency_balance' => $currency_balance,
+					'unit_price'       => $unit_price,
+					'raw'              => $raw,
+					'error'            => '',
+				);
+			}
+			return array(
+				'ok'               => true,
+				'balance'          => $currency_balance,
+				'balance_unit'     => 'bdt',
+				'currency_balance' => $currency_balance,
+				'unit_price'       => 0.0,
+				'raw'              => $raw,
+				'error'            => '',
+			);
+		}
+
+		// Generic gateway reporting direct SMS credit count.
+		$bal_value = ( abs( $num - floor( $num ) ) < 0.0001 ) ? (int) floor( $num ) : round( $num, 2 );
+		return array(
+			'ok'               => true,
+			'balance'          => $bal_value,
+			'balance_unit'     => 'sms',
+			'currency_balance' => null,
+			'unit_price'       => $unit_price,
+			'raw'              => $raw,
+			'error'            => '',
+		);
+	}
+
+	/**
+	 * Record an SMS dispatch attempt in wp_rlm_sms_logs.
+	 *
+	 * @param array $entry Log fields.
+	 * @return int|false Inserted log row ID or false.
+	 */
+	public static function log_sms( $entry ) {
+		global $wpdb;
+
+		$lead_id = isset( $entry['lead_id'] ) && null !== $entry['lead_id'] ? absint( $entry['lead_id'] ) : 0;
+		$row     = array(
+			'phone'        => RLM_Helpers::normalize_phone( isset( $entry['phone'] ) ? (string) $entry['phone'] : '' ),
+			'category'     => substr( sanitize_text_field( isset( $entry['category'] ) ? (string) $entry['category'] : '' ), 0, 100 ),
+			'message'      => sanitize_textarea_field( isset( $entry['message'] ) ? (string) $entry['message'] : '' ),
+			'parts'        => max( 1, absint( isset( $entry['parts'] ) ? $entry['parts'] : 1 ) ),
+			'status'       => sanitize_key( isset( $entry['status'] ) ? (string) $entry['status'] : 'sent' ),
+			'gateway_name' => substr( sanitize_text_field( isset( $entry['gateway_name'] ) ? (string) $entry['gateway_name'] : '' ), 0, 120 ),
+			'gateway_id'   => substr( sanitize_text_field( isset( $entry['gateway_id'] ) ? (string) $entry['gateway_id'] : '' ), 0, 120 ),
+			'error'        => isset( $entry['error'] ) && '' !== (string) $entry['error'] ? sanitize_text_field( (string) $entry['error'] ) : '',
+			'source'       => sanitize_key( isset( $entry['source'] ) ? (string) $entry['source'] : 'api' ),
+			'created_at'   => RLM_Helpers::now(),
+		);
+		$formats = array( '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' );
+
+		if ( $lead_id > 0 ) {
+			$row     = array_merge( array( 'lead_id' => $lead_id ), $row );
+			$formats = array_merge( array( '%d' ), $formats );
+		}
+
+		$ok = $wpdb->insert( RLM_DB::table( 'sms_logs' ), $row, $formats );
+		return $ok ? (int) $wpdb->insert_id : false;
+	}
+
+	/**
+	 * Return normalized phone numbers that already received a sent SMS today.
+	 *
+	 * @param string[] $phones Normalized BD phone numbers.
+	 * @return string[] Subset of phones already sent today.
+	 */
+	public static function get_phones_sent_today( $phones ) {
+		global $wpdb;
+
+		$phones = array_values( array_unique( array_filter( array_map( array( 'RLM_Helpers', 'normalize_phone' ), (array) $phones ) ) ) );
+		if ( empty( $phones ) ) {
+			return array();
+		}
+
+		$table        = RLM_DB::table( 'sms_logs' );
+		$today_start  = RLM_Helpers::today() . ' 00:00:00';
+		$placeholders = implode( ', ', array_fill( 0, count( $phones ), '%s' ) );
+		$params       = array_merge( array( $today_start ), $phones );
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$sql  = $wpdb->prepare( "SELECT DISTINCT phone FROM {$table} WHERE status = 'sent' AND created_at >= %s AND phone IN ({$placeholders})", $params );
+		$rows = $wpdb->get_col( $sql );
+		return is_array( $rows ) ? array_values( array_unique( $rows ) ) : array();
+	}
+
+	/**
+	 * Query SMS send logs with pagination and optional date/category filters.
+	 *
+	 * @param array $args Query filters (per_page, page, date_from, date_to, category, status, phone, lead_id).
+	 * @return array{items:array[],total:int,page:int,per_page:int,total_pages:int}
+	 */
+	public static function query_sms_logs( $args = array() ) {
+		global $wpdb;
+
+		$table    = RLM_DB::table( 'sms_logs' );
+		$per_page = isset( $args['per_page'] ) ? max( 1, min( 100, absint( $args['per_page'] ) ) ) : 25;
+		$page     = isset( $args['page'] ) ? max( 1, absint( $args['page'] ) ) : 1;
+		$offset   = ( $page - 1 ) * $per_page;
+
+		$where  = array( '1=1' );
+		$params = array();
+
+		if ( ! empty( $args['date_from'] ) ) {
+			$where[]  = 'created_at >= %s';
+			$params[] = $args['date_from'] . ' 00:00:00';
+		}
+		if ( ! empty( $args['date_to'] ) ) {
+			$where[]  = 'created_at <= %s';
+			$params[] = $args['date_to'] . ' 23:59:59';
+		}
+		if ( isset( $args['category'] ) && '' !== trim( (string) $args['category'] ) ) {
+			$where[]  = 'category = %s';
+			$params[] = sanitize_text_field( (string) $args['category'] );
+		}
+		if ( isset( $args['status'] ) && '' !== trim( (string) $args['status'] ) ) {
+			$where[]  = 'status = %s';
+			$params[] = sanitize_key( (string) $args['status'] );
+		}
+		if ( isset( $args['phone'] ) && '' !== trim( (string) $args['phone'] ) ) {
+			$where[]  = 'phone = %s';
+			$params[] = RLM_Helpers::normalize_phone( (string) $args['phone'] );
+		}
+		if ( ! empty( $args['lead_id'] ) ) {
+			$where[]  = 'lead_id = %d';
+			$params[] = absint( $args['lead_id'] );
+		}
+
+		$where_sql = implode( ' AND ', $where );
+
+		if ( ! empty( $params ) ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}", $params ) );
+		} else {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}" );
+		}
+
+		$list_params = array_merge( $params, array( $per_page, $offset ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d", $list_params ), ARRAY_A );
+
+		$items = array();
+		foreach ( (array) $rows as $row ) {
+			$items[] = array(
+				'id'         => (int) $row['id'],
+				'date'       => (string) $row['created_at'],
+				'phone'      => (string) $row['phone'],
+				'lead_id'    => ! empty( $row['lead_id'] ) ? (int) $row['lead_id'] : null,
+				'category'   => (string) $row['category'],
+				'status'     => (string) $row['status'],
+				'gateway_id' => (string) $row['gateway_id'],
+				'gateway'    => (string) $row['gateway_name'],
+				'parts'      => (int) $row['parts'],
+				'error'      => '' !== (string) $row['error'] ? (string) $row['error'] : null,
+			);
+		}
+
+		return array(
+			'items'       => $items,
+			'total'       => $total,
+			'page'        => $page,
+			'per_page'    => $per_page,
+			'total_pages' => max( 1, (int) ceil( $total / $per_page ) ),
 		);
 	}
 }

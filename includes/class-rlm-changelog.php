@@ -22,6 +22,16 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.27.1',
+				'date'    => '2026-12-27',
+				'changes' => array(
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added SMS REST API endpoints under rlm/v1: GET /sms/status, POST /sms/send (with dry_run, deduplication, opt-out/excluded protection, balance enforcement, 5 req/min rate limit, same-day repeat warning, activity/last_contact updates), and GET /sms/log backed by the new wp_rlm_sms_logs table.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.27',
 				'date'    => '2026-12-27',
 				'changes' => array(

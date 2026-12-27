@@ -4,7 +4,7 @@ Tags: leads, crm, whatsapp, email campaign, sms, bangladesh
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 26.12.27
+Stable tag: 26.12.27.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,8 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 
 == Changelog ==
 
-= December 27, 2026 (26.12.27) =
+= December 27, 2026 (26.12.27.1, 26.12.27) =
+* Feature: Added SMS REST API endpoints under rlm/v1 (GET /sms/status, POST /sms/send with dry_run, opt-out enforcement, balance check, 5 req/min limit, and GET /sms/log).
 * Fix: Fixed a fatal error when saving, updating, or deleting SMS API gateways in Settings (replaced undefined RLM_DB::log_activity call with RLM_Helpers::audit).
 * Fix: Restored eSMS-compatible built-in BDWebs SMS send and balance endpoints so BDWebs SMS works out of the box with just username and password, matching eSMS.
 * Improvement: Auto-fetched formatted live balances in the SMS APIs table, clarified BDWebs/MimSMS drawer labels and optional URL hints, and surfaced server error details on AJAX failures.
