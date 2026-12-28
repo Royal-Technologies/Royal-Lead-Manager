@@ -513,6 +513,9 @@
 					searchPlaceholder: i18n.searchPlaceholder || 'Quick search...'
 				}
 			};
+			if ($tbl.attr('data-auto-width') === 'false') {
+				opts.autoWidth = false;
+			}
 			if (typeof orderCol !== 'undefined' && orderCol !== '') {
 				opts.order = [[parseInt(orderCol, 10), orderDir]];
 			}
@@ -1451,6 +1454,66 @@
 				toast('success', 'Campaign ' + st);
 				reloadCurrentView(true);
 			}
+		});
+	});
+
+	// 11b. SMS Logs: View full message popup
+	$(document).on('click', '.rlm-js-view-sms-log', function () {
+		var $btn = $(this);
+		var message = $btn.attr('data-message') || '';
+		var date = $btn.attr('data-date') || '';
+		var phone = $btn.attr('data-phone') || '';
+		var lead = $btn.attr('data-lead') || '';
+		var status = $btn.attr('data-status') || '';
+		var isSent = $btn.attr('data-is-sent') === '1';
+		var parts = $btn.attr('data-parts') || '';
+		var gateway = $btn.attr('data-gateway') || '';
+		var error = $btn.attr('data-error') || '';
+		var gatewayId = $btn.attr('data-gateway-id') || '';
+
+		if (!window.Swal) {
+			window.alert(message);
+			return;
+		}
+
+		var badgeCls = isSent ? 'rlm-badge-success' : 'rlm-badge-danger';
+		var metaRows = '';
+		if (lead) {
+			metaRows += '<div class="rlm-sms-popup-meta-row"><span>' + escHtml(i18n.leadLabel || 'Lead') + '</span><strong>' + escHtml(lead) + '</strong></div>';
+		}
+		if (phone) {
+			metaRows += '<div class="rlm-sms-popup-meta-row"><span>' + escHtml(i18n.phoneLabel || 'Phone') + '</span><span class="rlm-mono">' + escHtml(phone) + '</span></div>';
+		}
+		if (date) {
+			metaRows += '<div class="rlm-sms-popup-meta-row"><span>' + escHtml(i18n.dateTimeLabel || 'Date & Time') + '</span><span class="rlm-mono">' + escHtml(date) + '</span></div>';
+		}
+		if (status) {
+			metaRows += '<div class="rlm-sms-popup-meta-row"><span>' + escHtml(i18n.statusLabel || 'Status') + '</span><span class="rlm-badge ' + badgeCls + '">' + escHtml(status) + '</span></div>';
+		}
+		if (parts) {
+			metaRows += '<div class="rlm-sms-popup-meta-row"><span>' + escHtml(i18n.partsOnlyLabel || 'Parts') + '</span><span>' + escHtml(parts) + '</span></div>';
+		}
+		if (gateway) {
+			metaRows += '<div class="rlm-sms-popup-meta-row"><span>' + escHtml(i18n.gatewayLabel || 'Gateway') + '</span><span>' + escHtml(gateway) + '</span></div>';
+		}
+		if (error) {
+			metaRows += '<div class="rlm-sms-popup-meta-row"><span>' + escHtml(i18n.errorLabel || 'Error') + '</span><span class="rlm-sms-popup-error">' + escHtml(error) + '</span></div>';
+		} else if (gatewayId) {
+			metaRows += '<div class="rlm-sms-popup-meta-row"><span>' + escHtml(i18n.gatewayIdLabel || 'Gateway ID') + '</span><span class="rlm-mono">' + escHtml(gatewayId) + '</span></div>';
+		}
+
+		var html = '<div class="rlm-sms-popup">' +
+			(metaRows ? '<div class="rlm-sms-popup-meta">' + metaRows + '</div>' : '') +
+			'<div class="rlm-sms-popup-msg-label">' + escHtml(i18n.messageLabel || 'Message') + '</div>' +
+			'<div class="rlm-sms-popup-msg">' + (message ? escHtml(message) : '<span class="rlm-muted">&mdash;</span>') + '</div>' +
+		'</div>';
+
+		Swal.fire({
+			title: i18n.smsMessageTitle || 'SMS Message',
+			html: html,
+			width: 560,
+			confirmButtonText: i18n.closeLabel || 'Close',
+			confirmButtonColor: '#2563eb'
 		});
 	});
 

@@ -22,6 +22,20 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.28',
+				'date'    => '2026-12-28',
+				'changes' => array(
+					array(
+						'type' => 'Improvement',
+						'text' => __( 'Updated the SMS Logs table: renamed Date to Date & Time, narrowed the Lead column, fixed Error / ID width to 120px, removed the Message column, and added an Action column with a view icon that opens the full message in a popup.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Improvement',
+						'text' => __( "Split About and What's New into two separate top-level navigation tabs and admin submenus without sub-tabs.", 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.27.3',
 				'date'    => '2026-12-27',
 				'changes' => array(

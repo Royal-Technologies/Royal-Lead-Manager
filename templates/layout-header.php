@@ -46,8 +46,12 @@ $rlm_nav_items = array(
 		'icon'  => 'dashicons-admin-generic',
 	),
 	'about'     => array(
-		'label' => __( "About & What's New", 'royal-lead-manager' ),
+		'label' => __( 'About', 'royal-lead-manager' ),
 		'icon'  => 'dashicons-info',
+	),
+	'whats-new' => array(
+		'label' => __( "What's New", 'royal-lead-manager' ),
+		'icon'  => 'dashicons-bell',
 	),
 );
 if ( ! current_user_can( 'manage_options' ) ) {

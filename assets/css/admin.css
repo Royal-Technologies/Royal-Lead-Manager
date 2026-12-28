@@ -1057,6 +1057,143 @@ table.rlm-datatable tbody tr:hover td {
 	vertical-align: middle;
 }
 
+/* SMS Logs Table Column Sizing */
+table.rlm-datatable.rlm-sms-logs-table {
+	table-layout: fixed;
+	min-width: 1020px;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-date,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-date {
+	width: 168px;
+	white-space: nowrap;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-lead,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-lead {
+	width: 170px;
+	max-width: 170px;
+	white-space: normal;
+	overflow-wrap: break-word;
+	word-break: break-word;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-phone,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-phone {
+	width: 118px;
+	white-space: nowrap;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-source,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-source {
+	min-width: 135px;
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-parts,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-parts {
+	width: 72px;
+	text-align: center;
+	white-space: nowrap;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-gateway,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-gateway {
+	min-width: 100px;
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-status,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-status {
+	width: 88px;
+	white-space: nowrap;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-error,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-error {
+	width: 120px;
+	min-width: 120px;
+	max-width: 120px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+table.rlm-datatable.rlm-sms-logs-table th.rlm-sms-col-action,
+table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-action {
+	width: 72px;
+	text-align: center;
+	white-space: nowrap;
+}
+
+/* SMS Message View Popup */
+.rlm-sms-popup {
+	text-align: left;
+	font-size: 13.5px;
+	color: var(--rlm-text);
+}
+
+.rlm-sms-popup-meta {
+	background: #f8fafc;
+	border: 1px solid var(--rlm-border);
+	border-radius: var(--rlm-radius-sm);
+	padding: 10px 14px;
+	margin-bottom: 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.rlm-sms-popup-meta-row {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.rlm-sms-popup-meta-row > span:first-child {
+	color: var(--rlm-muted);
+	font-size: 12.5px;
+	font-weight: 600;
+	flex-shrink: 0;
+}
+
+.rlm-sms-popup-meta-row > *:last-child {
+	text-align: right;
+	word-break: break-word;
+	overflow-wrap: anywhere;
+}
+
+.rlm-sms-popup-error {
+	color: #be123c;
+	font-size: 12.5px;
+}
+
+.rlm-sms-popup-msg-label {
+	font-size: 12px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--rlm-muted);
+	margin-bottom: 6px;
+}
+
+.rlm-sms-popup-msg {
+	background: #f8fafc;
+	border: 1px solid var(--rlm-border);
+	border-radius: var(--rlm-radius-sm);
+	padding: 12px 14px;
+	white-space: pre-wrap;
+	word-break: break-word;
+	overflow-wrap: anywhere;
+	line-height: 1.6;
+	font-size: 14px;
+	max-height: 280px;
+	overflow-y: auto;
+}
+
 /* DataTables controls */
 .rlm-app .dt-container .dt-layout-row {
 	gap: 12px;

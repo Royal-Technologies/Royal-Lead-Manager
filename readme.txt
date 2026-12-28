@@ -4,7 +4,7 @@ Tags: leads, crm, whatsapp, email campaign, sms, bangladesh
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 26.12.27.3
+Stable tag: 26.12.28
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,10 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 * Modern responsive UI with local DataTables, local SweetAlert2, instant tab switching, and GitHub auto-updates.
 
 == Changelog ==
+
+= December 28, 2026 (26.12.28) =
+* Improvement: Updated the SMS Logs table: renamed Date to Date & Time, narrowed the Lead column, fixed Error / ID width to 120px, removed the Message column, and added an Action column with a view icon that opens the full message in a popup.
+* Improvement: Split About and What's New into two separate top-level navigation tabs and admin submenus without sub-tabs.
 
 = December 27, 2026 (26.12.27.3, 26.12.27.2, 26.12.27.1, 26.12.27) =
 * Fix: Updated BDWebs SMS integration to use official HTTPS endpoints (smsapi.cloudex.top), documented parameters only, strict HTTP + JSON status (201) validation, real apiMessageId extraction (removed gw_legacy placeholder fallback), live-only balance verification returning null on failure, and no duplicate GET retry on network/timeout errors.

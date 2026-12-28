@@ -89,7 +89,8 @@ class RLM_Admin {
 		add_submenu_page( 'royal-lead-manager', __( 'Import / Export', 'royal-lead-manager' ), __( 'Import / Export', 'royal-lead-manager' ), $cap, 'rlm-import', array( __CLASS__, 'render_import_page' ) );
 		add_submenu_page( 'royal-lead-manager', __( 'Campaigns', 'royal-lead-manager' ), __( 'Campaigns', 'royal-lead-manager' ), $cap, 'rlm-campaigns', array( __CLASS__, 'render_campaigns_page' ) );
 		add_submenu_page( 'royal-lead-manager', __( 'Settings', 'royal-lead-manager' ), __( 'Settings', 'royal-lead-manager' ), 'manage_options', 'rlm-settings', array( __CLASS__, 'render_settings_page' ) );
-		add_submenu_page( 'royal-lead-manager', __( 'About & What\'s New', 'royal-lead-manager' ), __( 'About & Updates', 'royal-lead-manager' ), $cap, 'rlm-about', array( __CLASS__, 'render_about_page' ) );
+		add_submenu_page( 'royal-lead-manager', __( 'About', 'royal-lead-manager' ), __( 'About', 'royal-lead-manager' ), $cap, 'rlm-about', array( __CLASS__, 'render_about_page' ) );
+		add_submenu_page( 'royal-lead-manager', __( "What's New", 'royal-lead-manager' ), __( "What's New", 'royal-lead-manager' ), $cap, 'rlm-whats-new', array( __CLASS__, 'render_whats_new_page' ) );
 	}
 
 	/**
@@ -210,6 +211,17 @@ class RLM_Admin {
 					'apiKeyWarning'     => __( 'Copy this key now. For security, it will never be shown again!', 'royal-lead-manager' ),
 					'batchUpdated'      => __( 'Batch updated', 'royal-lead-manager' ),
 					'done'              => __( 'Done', 'royal-lead-manager' ),
+					'smsMessageTitle'   => __( 'SMS Message', 'royal-lead-manager' ),
+					'leadLabel'         => __( 'Lead', 'royal-lead-manager' ),
+					'phoneLabel'        => __( 'Phone', 'royal-lead-manager' ),
+					'dateTimeLabel'     => __( 'Date & Time', 'royal-lead-manager' ),
+					'statusLabel'       => __( 'Status', 'royal-lead-manager' ),
+					'partsOnlyLabel'    => __( 'Parts', 'royal-lead-manager' ),
+					'gatewayLabel'      => __( 'Gateway', 'royal-lead-manager' ),
+					'errorLabel'        => __( 'Error', 'royal-lead-manager' ),
+					'gatewayIdLabel'    => __( 'Gateway ID', 'royal-lead-manager' ),
+					'messageLabel'      => __( 'Message', 'royal-lead-manager' ),
+					'closeLabel'        => __( 'Close', 'royal-lead-manager' ),
 				),
 			)
 		);
@@ -1097,6 +1109,9 @@ class RLM_Admin {
 			'settings'           => 'settings',
 			'rlm-about'          => 'about',
 			'about'              => 'about',
+			'rlm-whats-new'      => 'whats-new',
+			'whats-new'          => 'whats-new',
+			'whats_new'          => 'whats-new',
 		);
 		return isset( $map[ $raw ] ) ? $map[ $raw ] : '';
 	}
@@ -1364,9 +1379,18 @@ class RLM_Admin {
 					'view' => 'about',
 					'vars' => array(
 						'current_page' => 'about',
-						'page_title'   => __( "About & What's New", 'royal-lead-manager' ),
-						'changelog'    => RLM_Changelog::get_grouped_by_day(),
+						'page_title'   => __( 'About', 'royal-lead-manager' ),
 						'check_url'    => wp_nonce_url( admin_url( 'plugins.php?rlm_check_update=1' ), 'rlm_check_update' ),
+					),
+				);
+
+			case 'whats-new':
+				return array(
+					'view' => 'whats-new',
+					'vars' => array(
+						'current_page' => 'whats-new',
+						'page_title'   => __( "What's New", 'royal-lead-manager' ),
+						'changelog'    => RLM_Changelog::get_grouped_by_day(),
 					),
 				);
 		}
@@ -1498,5 +1522,9 @@ class RLM_Admin {
 
 	public static function render_about_page() {
 		self::render_page( 'about' );
+	}
+
+	public static function render_whats_new_page() {
+		self::render_page( 'whats-new' );
 	}
 }

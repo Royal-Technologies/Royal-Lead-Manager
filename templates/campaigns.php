@@ -233,18 +233,18 @@ $primary_sms_label = ! empty( $active_sms_gws )
 			</form>
 
 			<div class="rlm-table-wrap">
-				<table class="rlm-datatable display nowrap" style="width:100%" data-page-length="25">
+				<table class="rlm-datatable display rlm-sms-logs-table" style="width:100%" data-page-length="25" data-auto-width="false">
 					<thead>
 						<tr>
-							<th><?php esc_html_e( 'Date', 'royal-lead-manager' ); ?></th>
-							<th><?php esc_html_e( 'Lead', 'royal-lead-manager' ); ?></th>
-							<th><?php esc_html_e( 'Phone', 'royal-lead-manager' ); ?></th>
-							<th><?php esc_html_e( 'Source / Category', 'royal-lead-manager' ); ?></th>
-							<th><?php esc_html_e( 'Message', 'royal-lead-manager' ); ?></th>
-							<th><?php esc_html_e( 'Parts', 'royal-lead-manager' ); ?></th>
-							<th><?php esc_html_e( 'Gateway', 'royal-lead-manager' ); ?></th>
-							<th><?php esc_html_e( 'Status', 'royal-lead-manager' ); ?></th>
-							<th><?php esc_html_e( 'Error / ID', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-date"><?php esc_html_e( 'Date & Time', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-lead"><?php esc_html_e( 'Lead', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-phone"><?php esc_html_e( 'Phone', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-source"><?php esc_html_e( 'Source / Category', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-parts"><?php esc_html_e( 'Parts', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-gateway"><?php esc_html_e( 'Gateway', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-status"><?php esc_html_e( 'Status', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-error"><?php esc_html_e( 'Error / ID', 'royal-lead-manager' ); ?></th>
+							<th class="rlm-sms-col-action" data-orderable="false"><?php esc_html_e( 'Action', 'royal-lead-manager' ); ?></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -254,7 +254,8 @@ $primary_sms_label = ! empty( $active_sms_gws )
 							$badge_cls  = $is_sent ? 'rlm-badge-success' : 'rlm-badge-danger';
 							$src_label  = 'campaign' === $log['source'] ? __( 'Campaign', 'royal-lead-manager' ) : ( 'api' === $log['source'] ? __( 'REST API', 'royal-lead-manager' ) : ucfirst( (string) $log['source'] ) );
 							$full_msg   = (string) $log['message'];
-							$short_msg  = function_exists( 'mb_strimwidth' ) ? mb_strimwidth( $full_msg, 0, 56, '…', 'UTF-8' ) : substr( $full_msg, 0, 56 );
+							$lead_label = ! empty( $log['lead_name'] ) ? $log['lead_name'] : ( ! empty( $log['lead_id'] ) ? '#' . $log['lead_id'] : '' );
+							$gw_label   = '' !== (string) $log['gateway'] ? $log['gateway'] : '—';
 							$camp_match = array();
 							$camp_link  = '';
 							if ( 'campaign' === $log['source'] && preg_match( '/^campaign:(\d+)$/', (string) $log['category'], $camp_match ) ) {
@@ -262,18 +263,18 @@ $primary_sms_label = ! empty( $active_sms_gws )
 							}
 							?>
 							<tr>
-								<td class="rlm-mono"><?php echo esc_html( $log['date'] ); ?></td>
-								<td>
+								<td class="rlm-mono rlm-sms-col-date"><?php echo esc_html( $log['date'] ); ?></td>
+								<td class="rlm-sms-col-lead">
 									<?php if ( ! empty( $log['lead_id'] ) ) : ?>
 										<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $log['lead_id'] ) ) ); ?>" class="rlm-lead-name">
-											<?php echo esc_html( ! empty( $log['lead_name'] ) ? $log['lead_name'] : '#' . $log['lead_id'] ); ?>
+											<?php echo esc_html( $lead_label ); ?>
 										</a>
 									<?php else : ?>
 										<span class="rlm-muted">&mdash;</span>
 									<?php endif; ?>
 								</td>
-								<td class="rlm-mono"><?php echo esc_html( $log['phone'] ); ?></td>
-								<td>
+								<td class="rlm-mono rlm-sms-col-phone"><?php echo esc_html( $log['phone'] ); ?></td>
+								<td class="rlm-sms-col-source">
 									<span class="rlm-badge rlm-badge-soft"><?php echo esc_html( $src_label ); ?></span>
 									<?php if ( '' !== (string) $log['category'] ) : ?>
 										<div class="rlm-cell-sub">
@@ -285,11 +286,10 @@ $primary_sms_label = ! empty( $active_sms_gws )
 										</div>
 									<?php endif; ?>
 								</td>
-								<td title="<?php echo esc_attr( $full_msg ); ?>"><?php echo esc_html( $short_msg ); ?></td>
-								<td><?php echo esc_html( (string) $log['parts'] ); ?></td>
-								<td><?php echo esc_html( '' !== (string) $log['gateway'] ? $log['gateway'] : '—' ); ?></td>
-								<td><span class="rlm-badge <?php echo esc_attr( $badge_cls ); ?>"><?php echo esc_html( ucfirst( $log['status'] ) ); ?></span></td>
-								<td>
+								<td class="rlm-sms-col-parts"><?php echo esc_html( (string) $log['parts'] ); ?></td>
+								<td class="rlm-sms-col-gateway"><?php echo esc_html( $gw_label ); ?></td>
+								<td class="rlm-sms-col-status"><span class="rlm-badge <?php echo esc_attr( $badge_cls ); ?>"><?php echo esc_html( ucfirst( $log['status'] ) ); ?></span></td>
+								<td class="rlm-sms-col-error">
 									<?php if ( ! empty( $log['error'] ) ) : ?>
 										<span style="color:#be123c;" title="<?php echo esc_attr( $log['error'] ); ?>"><?php echo esc_html( $log['error'] ); ?></span>
 									<?php elseif ( '' !== (string) $log['gateway_id'] ) : ?>
@@ -297,6 +297,26 @@ $primary_sms_label = ! empty( $active_sms_gws )
 									<?php else : ?>
 										<span class="rlm-muted">&mdash;</span>
 									<?php endif; ?>
+								</td>
+								<td class="rlm-actions-cell rlm-sms-col-action">
+									<button
+										type="button"
+										class="rlm-icon-btn rlm-js-view-sms-log"
+										data-message="<?php echo esc_attr( $full_msg ); ?>"
+										data-date="<?php echo esc_attr( $log['date'] ); ?>"
+										data-phone="<?php echo esc_attr( $log['phone'] ); ?>"
+										data-lead="<?php echo esc_attr( $lead_label ); ?>"
+										data-status="<?php echo esc_attr( ucfirst( $log['status'] ) ); ?>"
+										data-is-sent="<?php echo $is_sent ? '1' : '0'; ?>"
+										data-parts="<?php echo esc_attr( (string) $log['parts'] ); ?>"
+										data-gateway="<?php echo esc_attr( $gw_label ); ?>"
+										data-error="<?php echo esc_attr( (string) $log['error'] ); ?>"
+										data-gateway-id="<?php echo esc_attr( (string) $log['gateway_id'] ); ?>"
+										title="<?php esc_attr_e( 'View Message', 'royal-lead-manager' ); ?>"
+										aria-label="<?php esc_attr_e( 'View Message', 'royal-lead-manager' ); ?>"
+									>
+										<span class="dashicons dashicons-visibility"></span>
+									</button>
 								</td>
 							</tr>
 						<?php endforeach; ?>
