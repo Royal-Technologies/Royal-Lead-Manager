@@ -22,6 +22,16 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.30',
+				'date'    => '2026-12-30',
+				'changes' => array(
+					array(
+						'type' => 'Fix',
+						'text' => __( 'Tightened desktop navigation tab spacing and added slim/hidden overflow scrollbar styling so all tabs fit on one line without a scrollbar on desktop while staying cleanly scrollable on narrow screens.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.28',
 				'date'    => '2026-12-28',
 				'changes' => array(

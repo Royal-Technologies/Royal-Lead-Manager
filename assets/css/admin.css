@@ -117,8 +117,11 @@
 /* Primary Navigation */
 .rlm-nav {
 	display: flex;
-	gap: 6px;
+	gap: 4px;
 	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: thin;
+	scrollbar-color: #cbd5e1 transparent;
 	background: var(--rlm-surface);
 	border: 1px solid var(--rlm-border);
 	border-radius: var(--rlm-radius);
@@ -128,16 +131,34 @@
 	-webkit-overflow-scrolling: touch;
 }
 
+.rlm-nav::-webkit-scrollbar {
+	height: 5px;
+}
+
+.rlm-nav::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.rlm-nav::-webkit-scrollbar-thumb {
+	background: #cbd5e1;
+	border-radius: 999px;
+}
+
+.rlm-nav::-webkit-scrollbar-thumb:hover {
+	background: #94a3b8;
+}
+
 .rlm-nav-link {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	flex: 0 0 auto;
+	gap: 5px;
 	height: 38px;
-	padding: 0 13px;
+	padding: 0 10px;
 	border-radius: var(--rlm-radius-sm);
 	color: #334155;
 	text-decoration: none;
-	font-size: 13px;
+	font-size: 12.5px;
 	font-weight: 600;
 	line-height: 1;
 	white-space: nowrap;
@@ -145,9 +166,10 @@
 }
 
 .rlm-nav-link .dashicons {
-	font-size: 16px;
-	width: 16px;
-	height: 16px;
+	font-size: 15px;
+	width: 15px;
+	height: 15px;
+	line-height: 15px;
 }
 
 .rlm-nav-link:hover {
@@ -1741,6 +1763,13 @@ table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-action {
 
 @media (max-width: 782px) {
 	.rlm-wrap { margin: 10px 10px 24px 0; }
+	.rlm-nav {
+		scrollbar-width: none;
+		-ms-overflow-style: none;
+	}
+	.rlm-nav::-webkit-scrollbar {
+		display: none;
+	}
 	.rlm-grid-2,
 	.rlm-grid-3,
 	.rlm-form-grid,
