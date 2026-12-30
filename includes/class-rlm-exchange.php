@@ -152,6 +152,7 @@ class RLM_Exchange {
 
 		$settings = RLM_Settings::get_all();
 		// Never export secrets in plain backups.
+		$settings['api_keys']        = array();
 		$settings['api_key_hash']    = '';
 		$settings['api_key_prefix']  = '';
 		$settings['sms_api_key']     = '';

@@ -61,6 +61,7 @@ class RLM_Settings {
 			'sms_body_format'           => 'form',
 			'sms_price'                 => '',
 			'sms_gateways'              => array(),
+			'api_keys'                  => array(),
 			'api_key_hash'              => '',
 			'api_key_prefix'            => '',
 			'api_rate_limit'            => 60,
@@ -227,8 +228,11 @@ class RLM_Settings {
 			$updated['sms_price'] = '' === $price ? '' : number_format( max( 0, (float) $price ), 4, '.', '' );
 		}
 
-		// Always preserve multi-gateway list when saving main settings form.
-		$updated['sms_gateways'] = isset( $current['sms_gateways'] ) && is_array( $current['sms_gateways'] ) ? $current['sms_gateways'] : array();
+		// Always preserve multi-gateway list and API keys when saving main settings form.
+		$updated['sms_gateways']   = isset( $current['sms_gateways'] ) && is_array( $current['sms_gateways'] ) ? $current['sms_gateways'] : array();
+		$updated['api_keys']       = isset( $current['api_keys'] ) && is_array( $current['api_keys'] ) ? $current['api_keys'] : array();
+		$updated['api_key_hash']   = isset( $current['api_key_hash'] ) ? (string) $current['api_key_hash'] : '';
+		$updated['api_key_prefix'] = isset( $current['api_key_prefix'] ) ? (string) $current['api_key_prefix'] : '';
 
 		$updated['api_rate_limit'] = isset( $raw['api_rate_limit'] ) ? max( 5, min( 1000, absint( $raw['api_rate_limit'] ) ) ) : $current['api_rate_limit'];
 
@@ -812,31 +816,356 @@ class RLM_Settings {
 	}
 
 	/**
-	 * Generate a new REST API key, save its hash, and return the plaintext key ONCE.
+	 * Build a masked prefix representation of a plaintext API key.
 	 *
-	 * @return string Plaintext API key.
+	 * @param string $plaintext Plaintext API key.
+	 * @return string
 	 */
-	public static function generate_api_key() {
-		$random    = bin2hex( random_bytes( 24 ) );
-		$plaintext = 'rlm_' . $random;
-		$hash      = self::hash_api_key( $plaintext );
-
-		$settings                   = self::get_all();
-		$settings['api_key_hash']   = $hash;
-		$settings['api_key_prefix'] = substr( $plaintext, 0, 10 ) . '...' . substr( $plaintext, -4 );
-		update_option( self::OPTION_KEY, $settings, false );
-
-		return $plaintext;
+	private static function mask_api_key_prefix( $plaintext ) {
+		$plaintext = (string) $plaintext;
+		return substr( $plaintext, 0, 10 ) . '...' . substr( $plaintext, -4 );
 	}
 
 	/**
-	 * Revoke the active REST API key.
+	 * Normalize a single API key name/label.
+	 *
+	 * @param string $name Raw key label.
+	 * @return string
 	 */
-	public static function revoke_api_key() {
+	private static function sanitize_api_key_name( $name ) {
+		$name = trim( sanitize_text_field( (string) $name ) );
+		if ( '' === $name ) {
+			return '';
+		}
+		if ( function_exists( 'mb_substr' ) ) {
+			$name = mb_substr( $name, 0, 100, 'UTF-8' );
+		} else {
+			$name = substr( $name, 0, 100 );
+		}
+		return $name;
+	}
+
+	/**
+	 * Build a legacy API key entry from the old single-key option fields so existing
+	 * integrations keep working seamlessly after upgrading to multiple API keys.
+	 *
+	 * @param array $settings Full settings array.
+	 * @return array|null
+	 */
+	private static function legacy_api_key_entry( $settings ) {
+		$hash = isset( $settings['api_key_hash'] ) ? trim( (string) $settings['api_key_hash'] ) : '';
+		if ( '' === $hash ) {
+			return null;
+		}
+		$prefix = isset( $settings['api_key_prefix'] ) ? sanitize_text_field( (string) $settings['api_key_prefix'] ) : '';
+		if ( '' === $prefix ) {
+			$prefix = 'rlm_...';
+		}
+		return array(
+			'id'         => 'key_legacy',
+			'name'       => __( 'Legacy API Key', 'royal-lead-manager' ),
+			'hash'       => $hash,
+			'prefix'     => $prefix,
+			'created_at' => '',
+			'created_by' => 0,
+			'is_legacy'  => true,
+		);
+	}
+
+	/**
+	 * Return all stored REST API keys (including any unmigrated legacy single key).
+	 *
+	 * @return array[]
+	 */
+	public static function get_api_keys() {
+		$settings = self::get_all();
+		$raw_keys = isset( $settings['api_keys'] ) && is_array( $settings['api_keys'] ) ? $settings['api_keys'] : array();
+		$keys     = array();
+		$seen_ids = array();
+
+		foreach ( $raw_keys as $entry ) {
+			if ( ! is_array( $entry ) || empty( $entry['hash'] ) || empty( $entry['id'] ) ) {
+				continue;
+			}
+			$id = sanitize_key( (string) $entry['id'] );
+			if ( '' === $id || isset( $seen_ids[ $id ] ) ) {
+				continue;
+			}
+			$seen_ids[ $id ] = true;
+			$name            = isset( $entry['name'] ) ? self::sanitize_api_key_name( $entry['name'] ) : '';
+			$keys[]          = array(
+				'id'         => $id,
+				'name'       => '' !== $name ? $name : __( 'API Key', 'royal-lead-manager' ),
+				'hash'       => (string) $entry['hash'],
+				'prefix'     => isset( $entry['prefix'] ) ? sanitize_text_field( (string) $entry['prefix'] ) : 'rlm_...',
+				'created_at' => isset( $entry['created_at'] ) ? sanitize_text_field( (string) $entry['created_at'] ) : '',
+				'created_by' => isset( $entry['created_by'] ) ? absint( $entry['created_by'] ) : 0,
+				'is_legacy'  => ! empty( $entry['is_legacy'] ),
+			);
+		}
+
+		// Preserve any existing single-key hash that has not yet been materialized into api_keys.
+		$legacy = self::legacy_api_key_entry( $settings );
+		if ( null !== $legacy ) {
+			$already_present = false;
+			foreach ( $keys as $existing ) {
+				if ( hash_equals( $existing['hash'], $legacy['hash'] ) || $existing['id'] === $legacy['id'] ) {
+					$already_present = true;
+					break;
+				}
+			}
+			if ( ! $already_present ) {
+				array_unshift( $keys, $legacy );
+			}
+		}
+
+		return array_values( $keys );
+	}
+
+	/**
+	 * Read the last-used timestamp for an API key (stored separately to avoid option races).
+	 *
+	 * @param string $id Key ID.
+	 * @return string MySQL datetime string or empty string.
+	 */
+	public static function get_api_key_last_used( $id ) {
+		$id = sanitize_key( (string) $id );
+		if ( '' === $id ) {
+			return '';
+		}
+		$val = get_transient( 'rlm_ak_lu_' . $id );
+		if ( is_array( $val ) && ! empty( $val['at'] ) ) {
+			return (string) $val['at'];
+		}
+		return '';
+	}
+
+	/**
+	 * Update the last-used timestamp for an API key (throttled to once every 5 minutes).
+	 *
+	 * @param string $id Key ID.
+	 */
+	private static function touch_api_key_last_used( $id ) {
+		$id = sanitize_key( (string) $id );
+		if ( '' === $id ) {
+			return;
+		}
+		$now  = time();
+		$prev = get_transient( 'rlm_ak_lu_' . $id );
+		if ( is_array( $prev ) && ! empty( $prev['ts'] ) && ( $now - (int) $prev['ts'] ) < 300 ) {
+			return;
+		}
+		set_transient(
+			'rlm_ak_lu_' . $id,
+			array(
+				'ts' => $now,
+				'at' => RLM_Helpers::now(),
+			),
+			30 * DAY_IN_SECONDS
+		);
+	}
+
+	/**
+	 * Format an API key record safely for admin UI output (never exposes the hash).
+	 *
+	 * @param array $entry Key entry from get_api_keys().
+	 * @return array
+	 */
+	public static function format_api_key_for_ui( $entry ) {
+		$id         = isset( $entry['id'] ) ? sanitize_key( (string) $entry['id'] ) : '';
+		$created_at = isset( $entry['created_at'] ) ? (string) $entry['created_at'] : '';
+		$created_by = isset( $entry['created_by'] ) ? absint( $entry['created_by'] ) : 0;
+		$is_legacy  = ! empty( $entry['is_legacy'] );
+
+		$created_by_name = '';
+		if ( $created_by > 0 ) {
+			$u               = get_userdata( $created_by );
+			$created_by_name = $u ? (string) $u->display_name : '';
+		}
+
+		if ( '' !== $created_at ) {
+			$created_label = $created_at;
+		} elseif ( $is_legacy ) {
+			$created_label = __( 'Existing (before multi-key)', 'royal-lead-manager' );
+		} else {
+			$created_label = '—';
+		}
+
+		$last_used       = self::get_api_key_last_used( $id );
+		$last_used_label = __( 'Never', 'royal-lead-manager' );
+		if ( '' !== $last_used ) {
+			$lu_ts = strtotime( $last_used );
+			if ( $lu_ts ) {
+				$last_used_label = sprintf(
+					/* translators: %s: human-readable time difference */
+					__( '%s ago', 'royal-lead-manager' ),
+					human_time_diff( $lu_ts, current_time( 'timestamp' ) )
+				);
+			} else {
+				$last_used_label = $last_used;
+			}
+		}
+
+		return array(
+			'id'              => $id,
+			'name'            => isset( $entry['name'] ) ? (string) $entry['name'] : __( 'API Key', 'royal-lead-manager' ),
+			'prefix'          => isset( $entry['prefix'] ) ? (string) $entry['prefix'] : 'rlm_...',
+			'created_at'      => $created_at,
+			'created_label'   => $created_label,
+			'created_by_name' => $created_by_name,
+			'last_used'       => $last_used,
+			'last_used_label' => $last_used_label,
+			'is_legacy'       => $is_legacy,
+		);
+	}
+
+	/**
+	 * Persist the materialized API key list and clear legacy single-key fields so
+	 * revoked legacy keys cannot reappear.
+	 *
+	 * @param array[] $keys Full API key list to persist.
+	 */
+	private static function save_api_keys( $keys ) {
 		$settings                   = self::get_all();
+		$settings['api_keys']       = array_values( $keys );
 		$settings['api_key_hash']   = '';
 		$settings['api_key_prefix'] = '';
 		update_option( self::OPTION_KEY, $settings, false );
+	}
+
+	/**
+	 * Create a new named REST API key without affecting existing keys.
+	 * Returns the plaintext key ONCE inside the result array.
+	 *
+	 * @param string $name Human-readable label for the key (e.g. person or app name).
+	 * @return array{key:string,record:array}|WP_Error
+	 */
+	public static function create_api_key( $name ) {
+		$name = self::sanitize_api_key_name( $name );
+		if ( '' === $name ) {
+			return new WP_Error(
+				'rlm_api_key_name_required',
+				__( 'Please enter a name or label for this API key.', 'royal-lead-manager' )
+			);
+		}
+
+		$keys = self::get_api_keys();
+		$ids  = array();
+		foreach ( $keys as $existing ) {
+			$ids[ $existing['id'] ] = true;
+		}
+
+		do {
+			$id = 'ak_' . bin2hex( random_bytes( 6 ) );
+		} while ( isset( $ids[ $id ] ) );
+
+		$plaintext = 'rlm_' . bin2hex( random_bytes( 24 ) );
+		$record    = array(
+			'id'         => $id,
+			'name'       => $name,
+			'hash'       => self::hash_api_key( $plaintext ),
+			'prefix'     => self::mask_api_key_prefix( $plaintext ),
+			'created_at' => RLM_Helpers::now(),
+			'created_by' => get_current_user_id(),
+			'is_legacy'  => false,
+		);
+
+		$keys[] = $record;
+		self::save_api_keys( $keys );
+
+		return array(
+			'key'    => $plaintext,
+			'record' => $record,
+		);
+	}
+
+	/**
+	 * Rename an existing REST API key by ID.
+	 *
+	 * @param string $id   Key ID.
+	 * @param string $name New label.
+	 * @return array|WP_Error Updated key record or WP_Error.
+	 */
+	public static function rename_api_key( $id, $name ) {
+		$id   = sanitize_key( (string) $id );
+		$name = self::sanitize_api_key_name( $name );
+		if ( '' === $id ) {
+			return new WP_Error( 'rlm_api_key_invalid', __( 'Invalid API key ID.', 'royal-lead-manager' ) );
+		}
+		if ( '' === $name ) {
+			return new WP_Error( 'rlm_api_key_name_required', __( 'Please enter a name or label for this API key.', 'royal-lead-manager' ) );
+		}
+
+		$keys  = self::get_api_keys();
+		$found = null;
+
+		foreach ( $keys as $idx => $entry ) {
+			if ( $entry['id'] === $id ) {
+				$keys[ $idx ]['name'] = $name;
+				$found                = $keys[ $idx ];
+				break;
+			}
+		}
+
+		if ( null === $found ) {
+			return new WP_Error( 'rlm_api_key_not_found', __( 'API key not found.', 'royal-lead-manager' ) );
+		}
+
+		self::save_api_keys( $keys );
+		return $found;
+	}
+
+	/**
+	 * Generate a new REST API key, append it to the key list, and return plaintext ONCE.
+	 * Kept for backward compatibility; never overwrites existing keys.
+	 *
+	 * @param string $name Optional key label.
+	 * @return string Plaintext API key.
+	 */
+	public static function generate_api_key( $name = '' ) {
+		$label = self::sanitize_api_key_name( $name );
+		if ( '' === $label ) {
+			$label = sprintf(
+				/* translators: %s: current date */
+				__( 'API Key (%s)', 'royal-lead-manager' ),
+				RLM_Helpers::today()
+			);
+		}
+		$res = self::create_api_key( $label );
+		return is_wp_error( $res ) ? '' : $res['key'];
+	}
+
+	/**
+	 * Revoke a single REST API key by ID without affecting other active keys.
+	 *
+	 * @param string $id Key ID to revoke.
+	 * @return array|false Revoked key record, or false if not found.
+	 */
+	public static function revoke_api_key( $id = '' ) {
+		$id = sanitize_key( (string) $id );
+		if ( '' === $id ) {
+			return false;
+		}
+
+		$keys    = self::get_api_keys();
+		$kept    = array();
+		$revoked = false;
+
+		foreach ( $keys as $entry ) {
+			if ( $entry['id'] === $id ) {
+				$revoked = $entry;
+				continue;
+			}
+			$kept[] = $entry;
+		}
+
+		if ( false === $revoked ) {
+			return false;
+		}
+
+		self::save_api_keys( $kept );
+		delete_transient( 'rlm_ak_lu_' . $id );
+		return $revoked;
 	}
 
 	/**
@@ -850,7 +1179,7 @@ class RLM_Settings {
 	}
 
 	/**
-	 * Verify an incoming API key against the stored hash using constant-time comparison.
+	 * Verify an incoming API key against all stored keys using constant-time comparison.
 	 *
 	 * @param string $api_key Plaintext API key from X-RLM-Key header.
 	 * @return bool
@@ -860,11 +1189,26 @@ class RLM_Settings {
 		if ( '' === $api_key ) {
 			return false;
 		}
-		$stored_hash = (string) self::get( 'api_key_hash', '' );
-		if ( '' === $stored_hash ) {
+		$keys = self::get_api_keys();
+		if ( empty( $keys ) ) {
 			return false;
 		}
+
 		$incoming_hash = self::hash_api_key( $api_key );
-		return hash_equals( $stored_hash, $incoming_hash );
+		$matched       = null;
+
+		// Check every stored key so response time does not leak key position.
+		foreach ( $keys as $entry ) {
+			if ( ! empty( $entry['hash'] ) && hash_equals( (string) $entry['hash'], $incoming_hash ) ) {
+				$matched = $entry;
+			}
+		}
+
+		if ( null === $matched ) {
+			return false;
+		}
+
+		self::touch_api_key_last_used( $matched['id'] );
+		return true;
 	}
 }

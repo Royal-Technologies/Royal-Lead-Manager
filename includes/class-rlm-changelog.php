@@ -22,6 +22,16 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.30.3',
+				'date'    => '2026-12-30',
+				'changes' => array(
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added support for multiple named REST API keys with individual Rename and Revoke actions, one-click key copy, last-used tracking (throttled per key), and seamless preservation of any existing single API key as a Legacy API Key.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.30.2',
 				'date'    => '2026-12-30',
 				'changes' => array(

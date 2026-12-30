@@ -1738,46 +1738,216 @@
 		});
 	});
 
-	// 13. REST API Key Regenerate / Revoke
-	$(document).on('click', '#rlm-regen-key-btn', function () {
+	// 13. REST API Keys: Multi-key Create / Rename / Revoke
+	function renderApiKeysTable(list) {
+		var $tbody = $('#rlm-api-keys-tbody');
+		if (!$tbody.length) return;
+		var items = Array.isArray(list) ? list : [];
+		$('#rlm-api-keys-count').text(String(items.length));
+
+		if (!items.length) {
+			$tbody.html(
+				'<tr class="rlm-api-keys-empty-row"><td colspan="5">' +
+				'<div class="rlm-empty-state rlm-empty-compact">' +
+				'<span class="dashicons dashicons-admin-network"></span>' +
+				'<p>' + escHtml(i18n.noApiKeysMessage || 'No active API keys yet. Enter a name above and click Generate Key.') + '</p>' +
+				'</div></td></tr>'
+			);
+			return;
+		}
+
+		var html = '';
+		items.forEach(function (ak) {
+			var badgeHtml = ak.is_legacy
+				? ' <span class="rlm-badge rlm-badge-warning">' + escHtml(i18n.legacyBadgeLabel || 'Legacy') + '</span>'
+				: '';
+			var metaHtml = '';
+			if (ak.is_legacy) {
+				metaHtml = '<div class="rlm-sms-gw-meta">' + escHtml(i18n.legacyHintLabel || 'Preserved existing key — click Rename to label it') + '</div>';
+			} else if (ak.created_by_name) {
+				metaHtml = '<div class="rlm-sms-gw-meta">' + escHtml((i18n.createdByLabel || 'Created by') + ' ' + ak.created_by_name) + '</div>';
+			}
+			html += '<tr data-key-id="' + escHtml(ak.id) + '">' +
+				'<td><div class="rlm-api-key-name-row"><span class="rlm-sms-gw-name">' + escHtml(ak.name) + '</span>' + badgeHtml + '</div>' + metaHtml + '</td>' +
+				'<td><code class="rlm-code-box rlm-code-box-sm">' + escHtml(ak.prefix) + '</code></td>' +
+				'<td class="rlm-mono rlm-api-key-date">' + escHtml(ak.created_label || '—') + '</td>' +
+				'<td>' + escHtml(ak.last_used_label || 'Never') + '</td>' +
+				'<td style="text-align:right;"><div class="rlm-btn-group" style="justify-content:flex-end;">' +
+					'<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-outline rlm-js-rename-api-key" data-key-id="' + escHtml(ak.id) + '" data-key-name="' + escHtml(ak.name) + '">' +
+						'<span class="dashicons dashicons-edit"></span><span>' + escHtml(i18n.renameLabel || 'Rename') + '</span></button>' +
+					'<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-danger-outline rlm-js-revoke-api-key" data-key-id="' + escHtml(ak.id) + '" data-key-name="' + escHtml(ak.name) + '" data-key-prefix="' + escHtml(ak.prefix) + '">' +
+						'<span class="dashicons dashicons-no"></span><span>' + escHtml(i18n.revokeLabel || 'Revoke') + '</span></button>' +
+				'</div></td>' +
+			'</tr>';
+		});
+		$tbody.html(html);
+	}
+
+	function copyPlainText(text, onDone) {
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text).then(function () {
+				if (onDone) onDone();
+			}).catch(function () {
+				fallbackCopyText(text, onDone);
+			});
+			return;
+		}
+		fallbackCopyText(text, onDone);
+	}
+
+	function fallbackCopyText(text, onDone) {
+		var el = document.createElement('textarea');
+		el.value = text;
+		el.setAttribute('readonly', '');
+		el.style.position = 'fixed';
+		el.style.left = '-9999px';
+		document.body.appendChild(el);
+		el.select();
+		try {
+			document.execCommand('copy');
+		} catch (e) {}
+		document.body.removeChild(el);
+		if (onDone) onDone();
+	}
+
+	function createNewApiKey() {
+		var $input = $('#rlm-new-api-key-name');
+		var $btn = $('#rlm-create-key-btn');
+		var name = $.trim($input.val() || '');
+		if (!name) {
+			toast('warning', i18n.apiKeyNameRequired || 'Please enter a name or label for this API key.');
+			$input.trigger('focus');
+			return;
+		}
+
+		$btn.prop('disabled', true);
+		ajaxPost({ action: 'rlm_create_api_key', name: name }).done(function (resp) {
+			if (!resp || !resp.success || !resp.data) {
+				modal('error', i18n.errorTitle, (resp && resp.data && resp.data.message) || 'Could not create API key.');
+				return;
+			}
+			invalidateViewCache();
+			$input.val('');
+			renderApiKeysTable(resp.data.keys || []);
+
+			var keyVal = String(resp.data.key || '');
+			var keyName = (resp.data.record && resp.data.record.name) ? String(resp.data.record.name) : name;
+
+			Swal.fire({
+				icon: 'success',
+				title: i18n.apiKeyReady || 'New API Key Generated',
+				allowOutsideClick: false,
+				allowEscapeKey: false,
+				html: '<div class="rlm-api-key-modal">' +
+					'<p class="rlm-api-key-modal-name"><strong>' + escHtml(i18n.apiKeyNameLabel || 'Name') + ':</strong> ' + escHtml(keyName) + '</p>' +
+					'<p>' + escHtml(i18n.apiKeyWarning || 'Copy this key now. For security, it will never be shown again!') + '</p>' +
+					'<input type="text" id="rlm-generated-api-key" readonly class="swal2-input" style="font-family:monospace;font-size:13px;width:100%;margin:8px 0 0;box-sizing:border-box;" />' +
+					'<div style="margin-top:12px;">' +
+						'<button type="button" id="rlm-copy-generated-key" class="rlm-btn rlm-btn-outline">' +
+							'<span class="dashicons dashicons-clipboard"></span> ' + escHtml(i18n.copyKeyLabel || 'Copy Key') +
+						'</button>' +
+					'</div>' +
+				'</div>',
+				confirmButtonText: i18n.done || 'Done',
+				confirmButtonColor: '#2563eb',
+				didOpen: function () {
+					var keyInput = document.getElementById('rlm-generated-api-key');
+					if (keyInput) {
+						keyInput.value = keyVal;
+						keyInput.addEventListener('click', function () {
+							this.select();
+						});
+					}
+					var copyBtn = document.getElementById('rlm-copy-generated-key');
+					if (copyBtn) {
+						copyBtn.addEventListener('click', function () {
+							copyPlainText(keyVal, function () {
+								if (keyInput) keyInput.select();
+								toast('success', i18n.copied || 'Copied to clipboard!');
+							});
+						});
+					}
+				}
+			});
+		}).fail(function (jqXHR) {
+			modal('error', i18n.errorTitle, ajaxErrorMessage(jqXHR, 'Could not create API key.'));
+		}).always(function () {
+			$btn.prop('disabled', false);
+		});
+	}
+
+	$(document).on('click', '#rlm-create-key-btn', createNewApiKey);
+	$(document).on('keydown', '#rlm-new-api-key-name', function (e) {
+		if (e.key === 'Enter' || e.keyCode === 13) {
+			e.preventDefault();
+			createNewApiKey();
+		}
+	});
+
+	$(document).on('click', '.rlm-js-rename-api-key', function () {
+		var keyId = $(this).attr('data-key-id') || '';
+		var currentName = $(this).attr('data-key-name') || '';
+		if (!keyId) return;
+
 		Swal.fire({
-			icon: 'warning',
-			title: i18n.confirmRegenKey,
-			text: i18n.confirmRegenText,
+			title: i18n.renameApiKeyTitle || 'Rename API Key',
+			input: 'text',
+			inputValue: currentName,
+			inputPlaceholder: i18n.renameApiKeyPlaceholder || 'e.g. Rahim, n8n Automation, Mobile App',
+			inputAttributes: { maxlength: '100', autocapitalize: 'off', autocomplete: 'off' },
 			showCancelButton: true,
-			confirmButtonColor: '#2563eb'
+			confirmButtonColor: '#2563eb',
+			confirmButtonText: i18n.saveNameLabel || 'Save Name',
+			cancelButtonText: i18n.cancel || 'Cancel',
+			inputValidator: function (value) {
+				if (!$.trim(value || '')) {
+					return i18n.apiKeyNameRequired || 'Please enter a name or label for this API key.';
+				}
+				return null;
+			}
 		}).then(function (r) {
 			if (!r.isConfirmed) return;
-			ajaxPost({ action: 'rlm_regenerate_api_key' }).done(function (resp) {
-				if (resp.success) {
+			var newName = $.trim(r.value || '');
+			ajaxPost({ action: 'rlm_rename_api_key', key_id: keyId, name: newName }).done(function (resp) {
+				if (resp && resp.success && resp.data) {
 					invalidateViewCache();
-					$('#rlm-api-key-prefix').text(resp.data.prefix);
-					Swal.fire({
-						icon: 'success',
-						title: i18n.apiKeyReady,
-						html: '<p>' + (i18n.apiKeyWarning || '') + '</p><input type="text" readonly value="' + resp.data.key + '" class="swal2-input" style="font-family:monospace;font-size:13px;" onclick="this.select();">',
-						confirmButtonColor: '#2563eb'
-					});
+					renderApiKeysTable(resp.data.keys || []);
+					toast('success', i18n.apiKeyRenamed || 'API key renamed');
+				} else {
+					modal('error', i18n.errorTitle, (resp && resp.data && resp.data.message) || 'Could not rename API key.');
 				}
+			}).fail(function (jqXHR) {
+				modal('error', i18n.errorTitle, ajaxErrorMessage(jqXHR, 'Could not rename API key.'));
 			});
 		});
 	});
 
-	$(document).on('click', '#rlm-revoke-key-btn', function () {
+	$(document).on('click', '.rlm-js-revoke-api-key', function () {
+		var keyId = $(this).attr('data-key-id') || '';
+		var keyName = $(this).attr('data-key-name') || '';
+		var keyPrefix = $(this).attr('data-key-prefix') || '';
+		if (!keyId) return;
+
 		Swal.fire({
 			icon: 'warning',
-			title: i18n.confirmRevokeKey,
-			text: i18n.confirmRevokeText,
+			title: (i18n.confirmRevokeKey || 'Revoke API Key?') + (keyName ? ' "' + keyName + '"' : ''),
+			text: (keyPrefix ? keyPrefix + ' — ' : '') + (i18n.confirmRevokeText || 'This key will immediately stop working. Other API keys will remain active.'),
 			showCancelButton: true,
-			confirmButtonColor: '#e11d48'
+			confirmButtonColor: '#e11d48',
+			confirmButtonText: i18n.yesRevoke || 'Yes, revoke it',
+			cancelButtonText: i18n.cancel || 'Cancel'
 		}).then(function (r) {
 			if (!r.isConfirmed) return;
-			ajaxPost({ action: 'rlm_revoke_api_key' }).done(function (resp) {
-				if (resp.success) {
+			ajaxPost({ action: 'rlm_revoke_api_key', key_id: keyId }).done(function (resp) {
+				if (resp && resp.success && resp.data) {
 					invalidateViewCache();
-					$('#rlm-api-key-prefix').text('No active key');
-					toast('success', 'API key revoked');
+					renderApiKeysTable(resp.data.keys || []);
+					toast('success', i18n.apiKeyRevoked || 'API key revoked');
+				} else {
+					modal('error', i18n.errorTitle, (resp && resp.data && resp.data.message) || 'Could not revoke API key.');
 				}
+			}).fail(function (jqXHR) {
+				modal('error', i18n.errorTitle, ajaxErrorMessage(jqXHR, 'Could not revoke API key.'));
 			});
 		});
 	});

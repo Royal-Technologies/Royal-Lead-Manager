@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $sms_providers = RLM_Settings::sms_providers();
 $sms_gateways  = array_map( array( 'RLM_Settings', 'format_sms_gateway_for_ui' ), RLM_Settings::get_sms_gateways( false ) );
+$api_keys      = array_map( array( 'RLM_Settings', 'format_api_key_for_ui' ), RLM_Settings::get_api_keys() );
 
 $assignable_user_ids = isset( $settings['assignable_users'] ) && is_array( $settings['assignable_users'] )
 	? array_map( 'absint', $settings['assignable_users'] )
@@ -323,21 +324,121 @@ $wp_role_names       = $wp_roles_obj ? $wp_roles_obj->get_names() : array();
 				</div>
 			</div>
 
-			<div class="rlm-form-grid">
+			<div class="rlm-api-keys-toolbar">
 				<div class="rlm-field">
-					<label><?php esc_html_e( 'Active API Key', 'royal-lead-manager' ); ?></label>
-					<div class="rlm-api-key-row">
-						<code id="rlm-api-key-prefix" class="rlm-code-box">
-							<?php echo ! empty( $settings['api_key_prefix'] ) ? esc_html( $settings['api_key_prefix'] ) : esc_html__( 'No active key', 'royal-lead-manager' ); ?>
-						</code>
-						<button type="button" id="rlm-regen-key-btn" class="rlm-btn rlm-btn-primary"><?php esc_html_e( 'Generate / Regenerate', 'royal-lead-manager' ); ?></button>
-						<button type="button" id="rlm-revoke-key-btn" class="rlm-btn rlm-btn-danger-outline"><?php esc_html_e( 'Revoke', 'royal-lead-manager' ); ?></button>
+					<label for="rlm-new-api-key-name"><?php esc_html_e( 'Create New API Key', 'royal-lead-manager' ); ?></label>
+					<div class="rlm-api-key-create-row">
+						<input
+							type="text"
+							id="rlm-new-api-key-name"
+							maxlength="100"
+							autocomplete="off"
+							class="rlm-input"
+							placeholder="<?php esc_attr_e( 'e.g. Rahim, n8n Automation, Mobile App', 'royal-lead-manager' ); ?>"
+						/>
+						<button type="button" id="rlm-create-key-btn" class="rlm-btn rlm-btn-primary">
+							<span class="dashicons dashicons-plus-alt2"></span>
+							<span><?php esc_html_e( 'Generate Key', 'royal-lead-manager' ); ?></span>
+						</button>
 					</div>
+					<small class="rlm-help"><?php esc_html_e( 'Give each person or app a clear name so you can revoke any key individually later. The full key is shown only once.', 'royal-lead-manager' ); ?></small>
 				</div>
 				<div class="rlm-field">
-					<label><?php esc_html_e( 'Rate Limit (requests per minute per key)', 'royal-lead-manager' ); ?></label>
-					<input type="number" name="api_rate_limit" min="5" max="1000" value="<?php echo esc_attr( (string) $settings['api_rate_limit'] ); ?>" class="rlm-input" />
+					<label for="rlm-api-rate-limit"><?php esc_html_e( 'Rate Limit (requests / min / key)', 'royal-lead-manager' ); ?></label>
+					<input type="number" id="rlm-api-rate-limit" name="api_rate_limit" min="5" max="1000" value="<?php echo esc_attr( (string) $settings['api_rate_limit'] ); ?>" class="rlm-input" />
+					<small class="rlm-help"><?php esc_html_e( 'Applied independently to each active API key.', 'royal-lead-manager' ); ?></small>
 				</div>
+			</div>
+
+			<div class="rlm-sms-apis-header rlm-api-keys-header">
+				<div>
+					<h3 class="rlm-sms-apis-title">
+						<span class="dashicons dashicons-admin-network"></span>
+						<span><?php esc_html_e( 'Active API Keys', 'royal-lead-manager' ); ?></span>
+						<span class="rlm-badge rlm-badge-soft" id="rlm-api-keys-count"><?php echo esc_html( (string) count( $api_keys ) ); ?></span>
+					</h3>
+					<p class="rlm-sms-apis-subtitle"><?php esc_html_e( 'Multiple API keys can stay active at the same time. Revoking one key does not affect any other key.', 'royal-lead-manager' ); ?></p>
+				</div>
+			</div>
+
+			<div class="rlm-table-wrap rlm-sms-apis-table-wrap rlm-api-keys-table-wrap">
+				<table class="rlm-table rlm-sms-apis-table" id="rlm-api-keys-table">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Name', 'royal-lead-manager' ); ?></th>
+							<th style="width:190px;"><?php esc_html_e( 'API Key', 'royal-lead-manager' ); ?></th>
+							<th style="width:185px;"><?php esc_html_e( 'Created', 'royal-lead-manager' ); ?></th>
+							<th style="width:130px;"><?php esc_html_e( 'Last Used', 'royal-lead-manager' ); ?></th>
+							<th style="width:190px;text-align:right;"><?php esc_html_e( 'Actions', 'royal-lead-manager' ); ?></th>
+						</tr>
+					</thead>
+					<tbody id="rlm-api-keys-tbody">
+						<?php if ( empty( $api_keys ) ) : ?>
+							<tr class="rlm-api-keys-empty-row">
+								<td colspan="5">
+									<div class="rlm-empty-state rlm-empty-compact">
+										<span class="dashicons dashicons-admin-network"></span>
+										<p><?php esc_html_e( 'No active API keys yet. Enter a name above and click Generate Key.', 'royal-lead-manager' ); ?></p>
+									</div>
+								</td>
+							</tr>
+						<?php else : ?>
+							<?php foreach ( $api_keys as $ak ) : ?>
+								<tr data-key-id="<?php echo esc_attr( $ak['id'] ); ?>">
+									<td>
+										<div class="rlm-api-key-name-row">
+											<span class="rlm-sms-gw-name"><?php echo esc_html( $ak['name'] ); ?></span>
+											<?php if ( ! empty( $ak['is_legacy'] ) ) : ?>
+												<span class="rlm-badge rlm-badge-warning"><?php esc_html_e( 'Legacy', 'royal-lead-manager' ); ?></span>
+											<?php endif; ?>
+										</div>
+										<?php if ( ! empty( $ak['is_legacy'] ) ) : ?>
+											<div class="rlm-sms-gw-meta"><?php esc_html_e( 'Preserved existing key — click Rename to label it', 'royal-lead-manager' ); ?></div>
+										<?php elseif ( ! empty( $ak['created_by_name'] ) ) : ?>
+											<div class="rlm-sms-gw-meta">
+												<?php
+												printf(
+													/* translators: %s: WordPress user display name */
+													esc_html__( 'Created by %s', 'royal-lead-manager' ),
+													esc_html( $ak['created_by_name'] )
+												);
+												?>
+											</div>
+										<?php endif; ?>
+									</td>
+									<td>
+										<code class="rlm-code-box rlm-code-box-sm"><?php echo esc_html( $ak['prefix'] ); ?></code>
+									</td>
+									<td class="rlm-mono rlm-api-key-date"><?php echo esc_html( $ak['created_label'] ); ?></td>
+									<td><?php echo esc_html( $ak['last_used_label'] ); ?></td>
+									<td style="text-align:right;">
+										<div class="rlm-btn-group" style="justify-content:flex-end;">
+											<button
+												type="button"
+												class="rlm-btn rlm-btn-sm rlm-btn-outline rlm-js-rename-api-key"
+												data-key-id="<?php echo esc_attr( $ak['id'] ); ?>"
+												data-key-name="<?php echo esc_attr( $ak['name'] ); ?>"
+											>
+												<span class="dashicons dashicons-edit"></span>
+												<span><?php esc_html_e( 'Rename', 'royal-lead-manager' ); ?></span>
+											</button>
+											<button
+												type="button"
+												class="rlm-btn rlm-btn-sm rlm-btn-danger-outline rlm-js-revoke-api-key"
+												data-key-id="<?php echo esc_attr( $ak['id'] ); ?>"
+												data-key-name="<?php echo esc_attr( $ak['name'] ); ?>"
+												data-key-prefix="<?php echo esc_attr( $ak['prefix'] ); ?>"
+											>
+												<span class="dashicons dashicons-no"></span>
+												<span><?php esc_html_e( 'Revoke', 'royal-lead-manager' ); ?></span>
+											</button>
+										</div>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</tbody>
+				</table>
 			</div>
 
 			<div class="rlm-detail-block">

@@ -1675,12 +1675,71 @@ a.rlm-bar-row-link:hover {
 
 /* API & Endpoints */
 .rlm-api-key-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rlm-api-keys-toolbar {
+	display: grid;
+	grid-template-columns: minmax(0, 1.6fr) minmax(220px, 0.7fr);
+	gap: 16px;
+	align-items: start;
+	margin-bottom: 18px;
+}
+.rlm-api-key-create-row {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	flex-wrap: nowrap;
+}
+.rlm-api-key-create-row .rlm-input {
+	flex: 1 1 auto;
+	min-width: 180px;
+}
+.rlm-api-key-create-row .rlm-btn {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+.rlm-api-keys-header {
+	margin-top: 4px;
+}
+.rlm-api-keys-table-wrap {
+	margin-bottom: 20px;
+}
+.rlm-api-key-name-row {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.rlm-api-key-date {
+	font-size: 12px;
+	color: #475569;
+}
+.rlm-api-key-modal p {
+	margin: 0 0 8px;
+}
+.rlm-api-key-modal-name {
+	font-size: 14px;
+	color: var(--rlm-text);
+}
 .rlm-code-box {
 	background: #0f172a;
 	color: #34d399;
 	padding: 8px 12px;
 	border-radius: 8px;
 	font-size: 13px;
+}
+.rlm-code-box-sm {
+	display: inline-block;
+	padding: 4px 9px;
+	font-size: 12px;
+	border-radius: 6px;
+	white-space: nowrap;
+}
+@media (max-width: 782px) {
+	.rlm-api-keys-toolbar {
+		grid-template-columns: 1fr;
+	}
+	.rlm-api-key-create-row {
+		flex-wrap: wrap;
+	}
 }
 .rlm-endpoint-list { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .rlm-seg-summary { font-size: 13.5px; font-weight: 600; color: var(--rlm-primary); }

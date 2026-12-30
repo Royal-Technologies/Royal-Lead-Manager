@@ -36,6 +36,8 @@ class RLM_Admin {
 		add_action( 'wp_ajax_rlm_segment_count', array( __CLASS__, 'ajax_segment_count' ) );
 		add_action( 'wp_ajax_rlm_campaign_status', array( __CLASS__, 'ajax_campaign_status' ) );
 		add_action( 'wp_ajax_rlm_followup_done', array( __CLASS__, 'ajax_followup_done' ) );
+		add_action( 'wp_ajax_rlm_create_api_key', array( __CLASS__, 'ajax_create_api_key' ) );
+		add_action( 'wp_ajax_rlm_rename_api_key', array( __CLASS__, 'ajax_rename_api_key' ) );
 		add_action( 'wp_ajax_rlm_regenerate_api_key', array( __CLASS__, 'ajax_regenerate_api_key' ) );
 		add_action( 'wp_ajax_rlm_revoke_api_key', array( __CLASS__, 'ajax_revoke_api_key' ) );
 		add_action( 'wp_ajax_rlm_load_view', array( __CLASS__, 'ajax_load_view' ) );
@@ -194,10 +196,26 @@ class RLM_Admin {
 					'yesDelete'         => __( 'Yes, delete it', 'royal-lead-manager' ),
 					'cancel'            => __( 'Cancel', 'royal-lead-manager' ),
 					'confirmBulkDelete' => __( 'Delete selected leads?', 'royal-lead-manager' ),
-					'confirmRegenKey'   => __( 'Regenerate API Key?', 'royal-lead-manager' ),
-					'confirmRegenText'  => __( 'The previous API key will immediately stop working.', 'royal-lead-manager' ),
-					'confirmRevokeKey'  => __( 'Revoke API Key?', 'royal-lead-manager' ),
-					'confirmRevokeText' => __( 'External tools will no longer be able to connect.', 'royal-lead-manager' ),
+					'confirmRegenKey'         => __( 'Generate New API Key?', 'royal-lead-manager' ),
+					'confirmRegenText'        => __( 'Existing API keys will keep working.', 'royal-lead-manager' ),
+					'confirmRevokeKey'        => __( 'Revoke API Key?', 'royal-lead-manager' ),
+					'confirmRevokeText'       => __( 'This key will immediately stop working. Other API keys will remain active.', 'royal-lead-manager' ),
+					'apiKeyNameRequired'      => __( 'Please enter a name or label for this API key (e.g. person or app name).', 'royal-lead-manager' ),
+					'renameApiKeyTitle'       => __( 'Rename API Key', 'royal-lead-manager' ),
+					'renameApiKeyPlaceholder' => __( 'e.g. Rahim, n8n Automation, Mobile App', 'royal-lead-manager' ),
+					'saveNameLabel'           => __( 'Save Name', 'royal-lead-manager' ),
+					'copyKeyLabel'            => __( 'Copy Key', 'royal-lead-manager' ),
+					'apiKeyNameLabel'         => __( 'Name', 'royal-lead-manager' ),
+					'apiKeyCreated'           => __( 'API key created', 'royal-lead-manager' ),
+					'apiKeyRenamed'           => __( 'API key renamed', 'royal-lead-manager' ),
+					'apiKeyRevoked'           => __( 'API key revoked', 'royal-lead-manager' ),
+					'legacyBadgeLabel'        => __( 'Legacy', 'royal-lead-manager' ),
+					'legacyHintLabel'         => __( 'Preserved existing key — click Rename to label it', 'royal-lead-manager' ),
+					'createdByLabel'          => __( 'Created by', 'royal-lead-manager' ),
+					'renameLabel'             => __( 'Rename', 'royal-lead-manager' ),
+					'revokeLabel'             => __( 'Revoke', 'royal-lead-manager' ),
+					'yesRevoke'               => __( 'Yes, revoke it', 'royal-lead-manager' ),
+					'noApiKeysMessage'        => __( 'No active API keys yet. Enter a name above and click Generate Key.', 'royal-lead-manager' ),
 					'copied'            => __( 'Copied to clipboard!', 'royal-lead-manager' ),
 					'processing'        => __( 'Processing...', 'royal-lead-manager' ),
 					'sentConfirmTitle'  => __( 'After sending on WhatsApp', 'royal-lead-manager' ),
@@ -980,28 +998,116 @@ class RLM_Admin {
 	}
 
 	/**
-	 * AJAX: Regenerate REST API key (returns plaintext key once).
+	 * AJAX: Create a new named REST API key (returns plaintext key once).
 	 */
-	public static function ajax_regenerate_api_key() {
+	public static function ajax_create_api_key() {
 		self::verify_ajax( true );
-		$key = RLM_Settings::generate_api_key();
-		RLM_Helpers::audit( 'api_key_regenerated', 'REST API key regenerated' );
+		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+		$res  = RLM_Settings::create_api_key( $name );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+
+		$record = RLM_Settings::format_api_key_for_ui( $res['record'] );
+		$keys   = array_map( array( 'RLM_Settings', 'format_api_key_for_ui' ), RLM_Settings::get_api_keys() );
+
+		RLM_Helpers::audit( 'api_key_created', $record['name'] . ' (' . $record['prefix'] . ')' );
+
 		wp_send_json_success(
 			array(
-				'key'    => $key,
-				'prefix' => RLM_Settings::get( 'api_key_prefix', '' ),
+				'key'    => $res['key'],
+				'record' => $record,
+				'keys'   => $keys,
 			)
 		);
 	}
 
 	/**
-	 * AJAX: Revoke REST API key.
+	 * AJAX: Rename an existing REST API key.
+	 */
+	public static function ajax_rename_api_key() {
+		self::verify_ajax( true );
+		$key_id = isset( $_POST['key_id'] ) ? sanitize_key( wp_unslash( $_POST['key_id'] ) ) : '';
+		$name   = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+
+		$existing_name = '';
+		foreach ( RLM_Settings::get_api_keys() as $entry ) {
+			if ( $entry['id'] === $key_id ) {
+				$existing_name = (string) $entry['name'];
+				break;
+			}
+		}
+
+		$res = RLM_Settings::rename_api_key( $key_id, $name );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+
+		$record = RLM_Settings::format_api_key_for_ui( $res );
+		$keys   = array_map( array( 'RLM_Settings', 'format_api_key_for_ui' ), RLM_Settings::get_api_keys() );
+
+		RLM_Helpers::audit(
+			'api_key_renamed',
+			$existing_name . ' -> ' . $record['name'] . ' (' . $record['prefix'] . ')'
+		);
+
+		wp_send_json_success(
+			array(
+				'record' => $record,
+				'keys'   => $keys,
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Backward-compatible alias that appends a new key instead of replacing existing keys.
+	 */
+	public static function ajax_regenerate_api_key() {
+		self::verify_ajax( true );
+		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+		if ( '' === trim( $name ) ) {
+			$name = sprintf(
+				/* translators: %s: current date */
+				__( 'API Key (%s)', 'royal-lead-manager' ),
+				RLM_Helpers::today()
+			);
+		}
+		$res = RLM_Settings::create_api_key( $name );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		$record = RLM_Settings::format_api_key_for_ui( $res['record'] );
+		$keys   = array_map( array( 'RLM_Settings', 'format_api_key_for_ui' ), RLM_Settings::get_api_keys() );
+		RLM_Helpers::audit( 'api_key_created', $record['name'] . ' (' . $record['prefix'] . ')' );
+		wp_send_json_success(
+			array(
+				'key'    => $res['key'],
+				'prefix' => $record['prefix'],
+				'record' => $record,
+				'keys'   => $keys,
+			)
+		);
+	}
+
+	/**
+	 * AJAX: Revoke a specific REST API key by ID without affecting other active keys.
 	 */
 	public static function ajax_revoke_api_key() {
 		self::verify_ajax( true );
-		RLM_Settings::revoke_api_key();
-		RLM_Helpers::audit( 'api_key_revoked', 'REST API key revoked' );
-		wp_send_json_success( array( 'revoked' => true ) );
+		$key_id  = isset( $_POST['key_id'] ) ? sanitize_key( wp_unslash( $_POST['key_id'] ) ) : '';
+		$revoked = RLM_Settings::revoke_api_key( $key_id );
+		if ( false === $revoked ) {
+			wp_send_json_error( array( 'message' => __( 'API key not found.', 'royal-lead-manager' ) ), 404 );
+		}
+		$keys = array_map( array( 'RLM_Settings', 'format_api_key_for_ui' ), RLM_Settings::get_api_keys() );
+		RLM_Helpers::audit( 'api_key_revoked', $revoked['name'] . ' (' . $revoked['prefix'] . ')' );
+		wp_send_json_success(
+			array(
+				'revoked' => true,
+				'key_id'  => $key_id,
+				'keys'    => $keys,
+			)
+		);
 	}
 
 	/**
