@@ -25,7 +25,7 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 
 == Changelog ==
 
-= December 30, 2026 (26.12.30.3, 26.12.30.2, 26.12.30.1, 26.12.30) =
+= December 30, 2026 (26.12.30.3) =
 * Feature: Added support for multiple named REST API keys with individual Rename and Revoke actions, one-click key copy, last-used tracking, and seamless preservation of any existing single API key as a Legacy API Key.
 * Improvement: Made the Area filter and Add/Edit Lead drawer area suggestions dependent on the selected Country, placed Country and Area side-by-side (Country first), and automatically reset or disable Area when a country has no matching areas.
 * Feature: Made lead phone optional with international E.164 support (+countrycode, 7-15 digits) alongside BD numbers, required website or email when phone is empty, and deduplicated phone-less leads by normalized website domain (HTTP 409).
@@ -39,7 +39,7 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 * Improvement: Updated the SMS Logs table: renamed Date to Date & Time, narrowed the Lead column, fixed Error / ID width to 120px, removed the Message column, and added an Action column with a view icon that opens the full message in a popup.
 * Improvement: Split About and What's New into two separate top-level navigation tabs and admin submenus without sub-tabs.
 
-= December 27, 2026 (26.12.27.3, 26.12.27.2, 26.12.27.1, 26.12.27) =
+= December 27, 2026 (26.12.27.3) =
 * Fix: Updated BDWebs SMS integration to use official HTTPS endpoints (smsapi.cloudex.top), documented parameters only, strict HTTP + JSON status (201) validation, real apiMessageId extraction (removed gw_legacy placeholder fallback), live-only balance verification returning null on failure, and no duplicate GET retry on network/timeout errors.
 * Fix: Added an administrator-only SMS Logs cleanup action to mark failed or delete legacy gw_legacy "sent" entries while correcting matching lead activity notes and recalculating last_contact.
 * Feature: Added an SMS Logs tab under Lead Manager -> Campaigns with status, source, category, date, and phone filters, plus an SMS Delivery Overview card on the Dashboard.
@@ -52,7 +52,7 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 = December 26, 2026 (26.12.26) =
 * Fix: Aligned the first and last date labels on the Last 30 Days Activity chart so they are no longer clipped at the left and right edges.
 
-= December 25, 2026 (26.12.25.3, 26.12.25.2, 26.12.25.1, 26.12.25) =
+= December 25, 2026 (26.12.25.3) =
 * Fix: Removed a stray closing PHP tag in the dashboard template that caused the onboarding visibility assignment to render as raw text.
 * Feature: Added lead tags, custom fields (up to 20), lead scoring (0-100 Hot/Warm/Cold), duplicate detection & merge, extended bulk actions, and drag-and-drop Kanban pipeline view.
 * Feature: Added native Excel (.xlsx) export, JSON backup & merge-restore, campaign Retry Failed with delivery progress bar, daily follow-up email digest, and WordPress dashboard widget.
@@ -67,10 +67,8 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 * Security: Prevented CSV import update mode from downgrading opt_out or protected statuses (opted_out / excluded).
 * Security: Validated updater download URLs against trusted HTTPS GitHub hosts and added CSV upload limits (5 MB / 10,000 rows).
 
-= 26.12.24.2 =
+= December 24, 2026 (26.12.24.2) =
 * Improvement: Updated About page to use the centralized Royal Hub Showcase client with 24h caching, offline fallback, live stats (26+ plugins, 13+ Laravel suites), promo banner support, and updated brand hero layout.
-
-= December 24, 2026 (26.12.24.1, 26.12.24) =
 * Fix: Restored clear dropdown chevron arrows on all select fields and DataTables length selector.
 * Fix: Widened DataTables entries per page dropdown so numbers no longer collide with the arrow.
 * Improvement: Unified control height (40px) across all inputs, selects, search fields, and buttons; removed WordPress core select width/line-height conflicts.

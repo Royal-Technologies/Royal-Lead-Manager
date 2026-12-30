@@ -318,6 +318,9 @@ class RLM_Changelog {
 			}
 
 			$grouped[ $day_key ]['versions'][] = $entry['version'];
+			if ( ! isset( $grouped[ $day_key ]['latest_version'] ) || version_compare( $entry['version'], $grouped[ $day_key ]['latest_version'], '>' ) ) {
+				$grouped[ $day_key ]['latest_version'] = $entry['version'];
+			}
 			foreach ( (array) $entry['changes'] as $change ) {
 				$change['version']                = $entry['version'];
 				$grouped[ $day_key ]['changes'][] = $change;
@@ -366,8 +369,9 @@ class RLM_Changelog {
 		$out  = '';
 
 		foreach ( $days as $day ) {
-			$ver_summary = implode( ', ', $day['versions'] );
-			$out        .= '<h4>' . esc_html( $day['display'] ) . ' (' . esc_html( $ver_summary ) . ')</h4><ul>';
+			$latest_ver = ! empty( $day['latest_version'] ) ? $day['latest_version'] : ( isset( $day['versions'][0] ) ? $day['versions'][0] : '' );
+			$ver_label  = '' !== $latest_ver ? ' (' . esc_html( $latest_ver ) . ')' : '';
+			$out       .= '<h4>' . esc_html( $day['display'] ) . $ver_label . '</h4><ul>';
 			foreach ( $day['changes'] as $change ) {
 				$out .= '<li><strong>' . esc_html( $change['type'] ) . ':</strong> ' . esc_html( $change['text'] ) . '</li>';
 			}

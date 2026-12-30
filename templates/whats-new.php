@@ -23,11 +23,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<article class="rlm-changelog-day">
 				<div class="rlm-changelog-day-head">
 					<h3><?php echo esc_html( $day['display'] ); ?></h3>
-					<div class="rlm-chip-row">
-						<?php foreach ( $day['versions'] as $ver ) : ?>
-							<span class="rlm-badge rlm-badge-soft">v<?php echo esc_html( $ver ); ?></span>
-						<?php endforeach; ?>
-					</div>
+					<?php
+					$latest_ver = ! empty( $day['latest_version'] ) ? $day['latest_version'] : ( isset( $day['versions'][0] ) ? $day['versions'][0] : '' );
+					if ( '' !== $latest_ver ) :
+						?>
+						<span class="rlm-badge rlm-badge-soft">v<?php echo esc_html( $latest_ver ); ?></span>
+					<?php endif; ?>
 				</div>
 				<ul class="rlm-changelog-items">
 					<?php foreach ( $day['changes'] as $change ) : ?>
