@@ -279,25 +279,34 @@ class RLM_Admin {
 				check_admin_referer( 'rlm_save_lead' );
 				$lead_id = isset( $_POST['lead_id'] ) ? absint( $_POST['lead_id'] ) : 0;
 				$fields  = array(
-					'name'            => isset( $_POST['name'] ) ? wp_unslash( $_POST['name'] ) : '',
-					'type'            => isset( $_POST['type'] ) ? wp_unslash( $_POST['type'] ) : 'other',
-					'area'            => isset( $_POST['area'] ) ? wp_unslash( $_POST['area'] ) : '',
-					'address'         => isset( $_POST['address'] ) ? wp_unslash( $_POST['address'] ) : '',
-					'phone'           => isset( $_POST['phone'] ) ? wp_unslash( $_POST['phone'] ) : '',
-					'email'           => isset( $_POST['email'] ) ? wp_unslash( $_POST['email'] ) : '',
-					'website'         => isset( $_POST['website'] ) ? wp_unslash( $_POST['website'] ) : '',
-					'facebook'        => isset( $_POST['facebook'] ) ? wp_unslash( $_POST['facebook'] ) : '',
-					'product'         => isset( $_POST['product'] ) ? wp_unslash( $_POST['product'] ) : '',
-					'source'          => isset( $_POST['source'] ) ? wp_unslash( $_POST['source'] ) : '',
-					'status'          => isset( $_POST['status'] ) ? wp_unslash( $_POST['status'] ) : 'new',
-					'whatsapp_status' => isset( $_POST['whatsapp_status'] ) ? wp_unslash( $_POST['whatsapp_status'] ) : 'unknown',
-					'opt_out'         => ! empty( $_POST['opt_out'] ) ? 1 : 0,
-					'assigned_to'     => isset( $_POST['assigned_to'] ) ? absint( $_POST['assigned_to'] ) : 0,
-					'last_contact'    => isset( $_POST['last_contact'] ) ? wp_unslash( $_POST['last_contact'] ) : '',
-					'next_followup'   => isset( $_POST['next_followup'] ) ? wp_unslash( $_POST['next_followup'] ) : '',
-					'notes'           => isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
-					'tags'            => isset( $_POST['tags'] ) ? wp_unslash( $_POST['tags'] ) : '',
-					'custom_fields'   => isset( $_POST['custom_fields'] ) && is_array( $_POST['custom_fields'] ) ? wp_unslash( $_POST['custom_fields'] ) : array(),
+					'name'                  => isset( $_POST['name'] ) ? wp_unslash( $_POST['name'] ) : '',
+					'type'                  => isset( $_POST['type'] ) ? wp_unslash( $_POST['type'] ) : 'other',
+					'area'                  => isset( $_POST['area'] ) ? wp_unslash( $_POST['area'] ) : '',
+					'country'               => isset( $_POST['country'] ) ? wp_unslash( $_POST['country'] ) : '',
+					'address'               => isset( $_POST['address'] ) ? wp_unslash( $_POST['address'] ) : '',
+					'phone'                 => isset( $_POST['phone'] ) ? wp_unslash( $_POST['phone'] ) : '',
+					'email'                 => isset( $_POST['email'] ) ? wp_unslash( $_POST['email'] ) : '',
+					'website'               => isset( $_POST['website'] ) ? wp_unslash( $_POST['website'] ) : '',
+					'contact_form_url'      => isset( $_POST['contact_form_url'] ) ? wp_unslash( $_POST['contact_form_url'] ) : '',
+					'facebook'              => isset( $_POST['facebook'] ) ? wp_unslash( $_POST['facebook'] ) : '',
+					'segment'               => isset( $_POST['segment'] ) ? wp_unslash( $_POST['segment'] ) : '',
+					'priority_tier'         => isset( $_POST['priority_tier'] ) ? wp_unslash( $_POST['priority_tier'] ) : '',
+					'icp_score'             => isset( $_POST['icp_score'] ) ? wp_unslash( $_POST['icp_score'] ) : '',
+					'buying_signal'         => isset( $_POST['buying_signal'] ) ? wp_unslash( $_POST['buying_signal'] ) : '',
+					'relevant_offer'        => isset( $_POST['relevant_offer'] ) ? wp_unslash( $_POST['relevant_offer'] ) : '',
+					'outreach_channel'      => isset( $_POST['outreach_channel'] ) ? wp_unslash( $_POST['outreach_channel'] ) : '',
+					'confirmation_evidence' => isset( $_POST['confirmation_evidence'] ) ? wp_unslash( $_POST['confirmation_evidence'] ) : '',
+					'product'               => isset( $_POST['product'] ) ? wp_unslash( $_POST['product'] ) : '',
+					'source'                => isset( $_POST['source'] ) ? wp_unslash( $_POST['source'] ) : '',
+					'status'                => isset( $_POST['status'] ) ? wp_unslash( $_POST['status'] ) : 'new',
+					'whatsapp_status'       => isset( $_POST['whatsapp_status'] ) ? wp_unslash( $_POST['whatsapp_status'] ) : 'unknown',
+					'opt_out'               => ! empty( $_POST['opt_out'] ) ? 1 : 0,
+					'assigned_to'           => isset( $_POST['assigned_to'] ) ? absint( $_POST['assigned_to'] ) : 0,
+					'last_contact'          => isset( $_POST['last_contact'] ) ? wp_unslash( $_POST['last_contact'] ) : '',
+					'next_followup'         => isset( $_POST['next_followup'] ) ? wp_unslash( $_POST['next_followup'] ) : '',
+					'notes'                 => isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
+					'tags'                  => isset( $_POST['tags'] ) ? wp_unslash( $_POST['tags'] ) : '',
+					'custom_fields'         => isset( $_POST['custom_fields'] ) && is_array( $_POST['custom_fields'] ) ? wp_unslash( $_POST['custom_fields'] ) : array(),
 				);
 
 				if ( $lead_id > 0 ) {
@@ -329,14 +338,18 @@ class RLM_Admin {
 
 				if ( 'export_csv' === $bulk_type || 'export_xlsx' === $bulk_type ) {
 					$filters = array(
-						'search'          => isset( $_POST['f_search'] ) ? sanitize_text_field( wp_unslash( $_POST['f_search'] ) ) : '',
-						'type'            => isset( $_POST['f_type'] ) ? sanitize_key( wp_unslash( $_POST['f_type'] ) ) : '',
-						'product'         => isset( $_POST['f_product'] ) ? sanitize_text_field( wp_unslash( $_POST['f_product'] ) ) : '',
-						'status'          => isset( $_POST['f_status'] ) ? sanitize_key( wp_unslash( $_POST['f_status'] ) ) : '',
-						'whatsapp_status' => isset( $_POST['f_whatsapp_status'] ) ? sanitize_key( wp_unslash( $_POST['f_whatsapp_status'] ) ) : '',
-						'area'            => isset( $_POST['f_area'] ) ? sanitize_text_field( wp_unslash( $_POST['f_area'] ) ) : '',
-						'tag'             => isset( $_POST['f_tag'] ) ? sanitize_text_field( wp_unslash( $_POST['f_tag'] ) ) : '',
-						'min_score'       => isset( $_POST['f_min_score'] ) ? sanitize_text_field( wp_unslash( $_POST['f_min_score'] ) ) : '',
+						'search'           => isset( $_POST['f_search'] ) ? sanitize_text_field( wp_unslash( $_POST['f_search'] ) ) : '',
+						'type'             => isset( $_POST['f_type'] ) ? sanitize_key( wp_unslash( $_POST['f_type'] ) ) : '',
+						'product'          => isset( $_POST['f_product'] ) ? sanitize_text_field( wp_unslash( $_POST['f_product'] ) ) : '',
+						'status'           => isset( $_POST['f_status'] ) ? sanitize_key( wp_unslash( $_POST['f_status'] ) ) : '',
+						'whatsapp_status'  => isset( $_POST['f_whatsapp_status'] ) ? sanitize_key( wp_unslash( $_POST['f_whatsapp_status'] ) ) : '',
+						'area'             => isset( $_POST['f_area'] ) ? sanitize_text_field( wp_unslash( $_POST['f_area'] ) ) : '',
+						'country'          => isset( $_POST['f_country'] ) ? sanitize_text_field( wp_unslash( $_POST['f_country'] ) ) : '',
+						'outreach_channel' => isset( $_POST['f_outreach_channel'] ) ? sanitize_key( wp_unslash( $_POST['f_outreach_channel'] ) ) : '',
+						'segment'          => isset( $_POST['f_segment'] ) ? sanitize_text_field( wp_unslash( $_POST['f_segment'] ) ) : '',
+						'priority_tier'    => isset( $_POST['f_priority_tier'] ) ? sanitize_text_field( wp_unslash( $_POST['f_priority_tier'] ) ) : '',
+						'tag'              => isset( $_POST['f_tag'] ) ? sanitize_text_field( wp_unslash( $_POST['f_tag'] ) ) : '',
+						'min_score'        => isset( $_POST['f_min_score'] ) ? sanitize_text_field( wp_unslash( $_POST['f_min_score'] ) ) : '',
 					);
 					RLM_Leads::export( $filters, 'export_xlsx' === $bulk_type ? 'xlsx' : 'csv' );
 					exit;
@@ -603,14 +616,18 @@ class RLM_Admin {
 		check_admin_referer( 'rlm_export_csv' );
 
 		$filters = array(
-			'search'          => isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '',
-			'type'            => isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : '',
-			'product'         => isset( $_GET['product'] ) ? sanitize_text_field( wp_unslash( $_GET['product'] ) ) : '',
-			'status'          => isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '',
-			'whatsapp_status' => isset( $_GET['whatsapp_status'] ) ? sanitize_key( wp_unslash( $_GET['whatsapp_status'] ) ) : '',
-			'area'            => isset( $_GET['area'] ) ? sanitize_text_field( wp_unslash( $_GET['area'] ) ) : '',
-			'tag'             => isset( $_GET['tag'] ) ? sanitize_text_field( wp_unslash( $_GET['tag'] ) ) : '',
-			'min_score'       => isset( $_GET['min_score'] ) ? sanitize_text_field( wp_unslash( $_GET['min_score'] ) ) : '',
+			'search'           => isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '',
+			'type'             => isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : '',
+			'product'          => isset( $_GET['product'] ) ? sanitize_text_field( wp_unslash( $_GET['product'] ) ) : '',
+			'status'           => isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '',
+			'whatsapp_status'  => isset( $_GET['whatsapp_status'] ) ? sanitize_key( wp_unslash( $_GET['whatsapp_status'] ) ) : '',
+			'area'             => isset( $_GET['area'] ) ? sanitize_text_field( wp_unslash( $_GET['area'] ) ) : '',
+			'country'          => isset( $_GET['country'] ) ? sanitize_text_field( wp_unslash( $_GET['country'] ) ) : '',
+			'outreach_channel' => isset( $_GET['outreach_channel'] ) ? sanitize_key( wp_unslash( $_GET['outreach_channel'] ) ) : '',
+			'segment'          => isset( $_GET['segment'] ) ? sanitize_text_field( wp_unslash( $_GET['segment'] ) ) : '',
+			'priority_tier'    => isset( $_GET['priority_tier'] ) ? sanitize_text_field( wp_unslash( $_GET['priority_tier'] ) ) : '',
+			'tag'              => isset( $_GET['tag'] ) ? sanitize_text_field( wp_unslash( $_GET['tag'] ) ) : '',
+			'min_score'        => isset( $_GET['min_score'] ) ? sanitize_text_field( wp_unslash( $_GET['min_score'] ) ) : '',
 		);
 
 		RLM_Leads::export( $filters, $format );
@@ -655,11 +672,13 @@ class RLM_Admin {
 		self::verify_ajax();
 		$count   = isset( $_POST['count'] ) ? absint( $_POST['count'] ) : 0;
 		$product = isset( $_POST['product'] ) ? sanitize_text_field( wp_unslash( $_POST['product'] ) ) : '';
-		$items   = RLM_Batch::generate_batch( $count, $product, true );
+		$items    = RLM_Batch::generate_batch( $count, $product, true );
+		$excluded = RLM_Batch::get_excluded_candidates( $product, 200 );
 		wp_send_json_success(
 			array(
-				'count' => count( $items ),
-				'items' => $items,
+				'count'   => count( $items ),
+				'items'   => $items,
+				'skipped' => (int) $excluded['total'],
 			)
 		);
 	}
@@ -907,8 +926,11 @@ class RLM_Admin {
 				}
 			}
 			$price                      = RLM_Settings::get_effective_sms_price();
+			$skipped_info               = RLM_Campaigns::count_sms_skipped_leads( $segment );
 			$response['total_parts']    = $total_parts;
 			$response['estimated_cost'] = $price > 0 ? round( $total_parts * $price, 2 ) : 0;
+			$response['skipped_no_phone'] = (int) $skipped_info['no_phone'];
+			$response['skipped_non_bd']   = (int) $skipped_info['non_bd_phone'];
 		}
 
 		wp_send_json_success( $response );
@@ -1177,19 +1199,23 @@ class RLM_Admin {
 				}
 
 				$filters = array(
-					'search'          => isset( $query['s'] ) ? sanitize_text_field( $query['s'] ) : '',
-					'type'            => isset( $query['type'] ) ? sanitize_key( $query['type'] ) : '',
-					'product'         => isset( $query['product'] ) ? sanitize_text_field( $query['product'] ) : '',
-					'status'          => isset( $query['status'] ) ? sanitize_key( $query['status'] ) : '',
-					'whatsapp_status' => isset( $query['whatsapp_status'] ) ? sanitize_key( $query['whatsapp_status'] ) : '',
-					'area'            => isset( $query['area'] ) ? sanitize_text_field( $query['area'] ) : '',
-					'tag'             => isset( $query['tag'] ) ? sanitize_text_field( $query['tag'] ) : '',
-					'min_score'       => isset( $query['min_score'] ) ? sanitize_text_field( $query['min_score'] ) : '',
-					'orderby'         => isset( $query['orderby'] ) ? sanitize_key( $query['orderby'] ) : 'created_at',
-					'order'           => isset( $query['order'] ) ? sanitize_key( $query['order'] ) : 'DESC',
-					'no_limit'        => false,
-					'per_page'        => 250,
-					'page'            => isset( $query['paged'] ) ? max( 1, absint( $query['paged'] ) ) : 1,
+					'search'           => isset( $query['s'] ) ? sanitize_text_field( $query['s'] ) : '',
+					'type'             => isset( $query['type'] ) ? sanitize_key( $query['type'] ) : '',
+					'product'          => isset( $query['product'] ) ? sanitize_text_field( $query['product'] ) : '',
+					'status'           => isset( $query['status'] ) ? sanitize_key( $query['status'] ) : '',
+					'whatsapp_status'  => isset( $query['whatsapp_status'] ) ? sanitize_key( $query['whatsapp_status'] ) : '',
+					'area'             => isset( $query['area'] ) ? sanitize_text_field( $query['area'] ) : '',
+					'country'          => isset( $query['country'] ) ? sanitize_text_field( $query['country'] ) : '',
+					'outreach_channel' => isset( $query['outreach_channel'] ) ? sanitize_key( $query['outreach_channel'] ) : '',
+					'segment'          => isset( $query['segment'] ) ? sanitize_text_field( $query['segment'] ) : '',
+					'priority_tier'    => isset( $query['priority_tier'] ) ? sanitize_text_field( $query['priority_tier'] ) : '',
+					'tag'              => isset( $query['tag'] ) ? sanitize_text_field( $query['tag'] ) : '',
+					'min_score'        => isset( $query['min_score'] ) ? sanitize_text_field( $query['min_score'] ) : '',
+					'orderby'          => isset( $query['orderby'] ) ? sanitize_key( $query['orderby'] ) : 'created_at',
+					'order'            => isset( $query['order'] ) ? sanitize_key( $query['order'] ) : 'DESC',
+					'no_limit'         => false,
+					'per_page'         => 250,
+					'page'             => isset( $query['paged'] ) ? max( 1, absint( $query['paged'] ) ) : 1,
 				);
 
 				$result = RLM_Leads::query( $filters );
@@ -1197,17 +1223,19 @@ class RLM_Admin {
 				return array(
 					'view' => 'leads',
 					'vars' => array(
-						'current_page'     => 'leads',
-						'page_title'       => __( 'All Leads', 'royal-lead-manager' ),
-						'filters'          => $filters,
-						'result'           => $result,
-						'areas'            => RLM_Leads::distinct_values( 'area' ),
-						'products'         => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
-						'all_tags'         => RLM_Leads::all_tags(),
-						'duplicate_groups' => RLM_Duplicates::find_groups( 30 ),
-						'users'            => RLM_Settings::get_assignable_users(),
-						'auto_open_drawer' => $auto_open_drawer,
-						'auto_lead_id'     => $auto_lead_id,
+						'current_page'      => 'leads',
+						'page_title'        => __( 'All Leads', 'royal-lead-manager' ),
+						'filters'           => $filters,
+						'result'            => $result,
+						'areas'             => RLM_Leads::distinct_values( 'area' ),
+						'countries'         => RLM_Leads::distinct_values( 'country' ),
+						'outreach_channels' => RLM_Helpers::get_outreach_channels(),
+						'products'          => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
+						'all_tags'          => RLM_Leads::all_tags(),
+						'duplicate_groups'  => RLM_Duplicates::find_groups( 30 ),
+						'users'             => RLM_Settings::get_assignable_users(),
+						'auto_open_drawer'  => $auto_open_drawer,
+						'auto_lead_id'      => $auto_lead_id,
 					),
 				);
 
@@ -1217,43 +1245,59 @@ class RLM_Admin {
 					array(
 						'status'          => 'new',
 						'exclude_opt_out' => true,
+						'batch_eligible'  => true,
 						'per_page'        => 1,
 					)
 				);
+				$excluded = RLM_Batch::get_excluded_candidates( '', 0 );
 				return array(
 					'view' => 'batch',
 					'vars' => array(
-						'current_page' => 'batch',
-						'page_title'   => __( "Today's WhatsApp Batch", 'royal-lead-manager' ),
-						'batch'        => $active,
-						'new_count'    => $new_left['total'],
-						'products'     => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
+						'current_page'   => 'batch',
+						'page_title'     => __( "Today's WhatsApp Batch", 'royal-lead-manager' ),
+						'batch'          => $active,
+						'new_count'      => $new_left['total'],
+						'excluded_count' => (int) $excluded['total'],
+						'products'       => array_values( array_unique( array_merge( RLM_Settings::get_products(), RLM_Leads::distinct_values( 'product' ) ) ) ),
 					),
 				);
 
 			case 'followups':
-				$filter = isset( $query['filter'] ) ? sanitize_key( $query['filter'] ) : 'all_scheduled';
-				if ( ! in_array( $filter, array( 'due', 'overdue', 'today', 'upcoming', 'all_scheduled' ), true ) ) {
+				$filter         = isset( $query['filter'] ) ? sanitize_key( $query['filter'] ) : 'all_scheduled';
+				$country_filter = isset( $query['country'] ) ? sanitize_text_field( $query['country'] ) : '';
+				if ( ! in_array( $filter, array( 'due', 'overdue', 'today', 'upcoming', 'all_scheduled', 'intl_webform' ), true ) ) {
 					$filter = 'all_scheduled';
 				}
 
 				$result = RLM_Leads::query(
 					array(
 						'followup_filter' => $filter,
+						'country'         => $country_filter,
 						'orderby'         => 'next_followup',
 						'order'           => 'ASC',
 						'per_page'        => 300,
 					)
 				);
 
+				$intl_count = RLM_Leads::query(
+					array(
+						'followup_filter' => 'intl_webform',
+						'country'         => $country_filter,
+						'per_page'        => 1,
+					)
+				);
+
 				return array(
 					'view' => 'followups',
 					'vars' => array(
-						'current_page' => 'followups',
-						'page_title'   => __( 'Follow-ups', 'royal-lead-manager' ),
-						'filter'       => $filter,
-						'leads'        => $result['items'],
-						'wa_templates' => RLM_Templates::get_all( 'whatsapp' ),
+						'current_page'       => 'followups',
+						'page_title'         => __( 'Follow-ups', 'royal-lead-manager' ),
+						'filter'             => $filter,
+						'country_filter'     => $country_filter,
+						'countries'          => RLM_Leads::distinct_values( 'country' ),
+						'leads'              => $result['items'],
+						'intl_webform_count' => (int) $intl_count['total'],
+						'wa_templates'       => RLM_Templates::get_all( 'whatsapp' ),
 					),
 				);
 
@@ -1414,7 +1458,7 @@ class RLM_Admin {
 		if ( isset( $_POST['query'] ) && is_array( $_POST['query'] ) ) {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			$raw_query = wp_unslash( $_POST['query'] );
-			$allowed   = array( 'action', 'id', 's', 'type', 'product', 'status', 'whatsapp_status', 'area', 'tag', 'min_score', 'orderby', 'order', 'paged', 'filter', 'edit', 'step', 'view', 'tab', 'sms_status', 'sms_source', 'sms_category', 'sms_from', 'sms_to', 'sms_phone' );
+			$allowed   = array( 'action', 'id', 's', 'type', 'product', 'status', 'whatsapp_status', 'area', 'country', 'segment', 'priority_tier', 'outreach_channel', 'tag', 'min_score', 'orderby', 'order', 'paged', 'filter', 'edit', 'step', 'view', 'tab', 'sms_status', 'sms_source', 'sms_category', 'sms_from', 'sms_to', 'sms_phone' );
 			foreach ( $allowed as $key ) {
 				if ( isset( $raw_query[ $key ] ) && is_scalar( $raw_query[ $key ] ) ) {
 					$query[ $key ] = (string) $raw_query[ $key ];

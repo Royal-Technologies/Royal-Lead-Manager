@@ -14,8 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$items      = isset( $batch['items'] ) ? $batch['items'] : array();
-$batch_size = (int) RLM_Settings::get( 'default_batch_size', 20 );
+$items          = isset( $batch['items'] ) ? $batch['items'] : array();
+$excluded_count = isset( $excluded_count ) ? (int) $excluded_count : 0;
+$batch_size     = (int) RLM_Settings::get( 'default_batch_size', 20 );
 $done_count = 0;
 foreach ( $items as $it ) {
 	if ( isset( $it['batch_action'] ) && 'pending' !== $it['batch_action'] ) {
@@ -49,12 +50,23 @@ foreach ( $items as $it ) {
 			<span class="rlm-badge rlm-badge-neutral">
 				<?php
 				printf(
-					/* translators: %d: available new leads */
-					esc_html__( '%d "New" leads remaining', 'royal-lead-manager' ),
+					/* translators: %d: available new BD leads */
+					esc_html__( '%d BD "New" leads remaining', 'royal-lead-manager' ),
 					(int) $new_count
 				);
 				?>
 			</span>
+			<?php if ( $excluded_count > 0 ) : ?>
+				<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'followups', array( 'filter' => 'intl_webform' ) ) ); ?>" class="rlm-badge rlm-badge-soft">
+					<?php
+					printf(
+						/* translators: %d: excluded international/web-form leads */
+						esc_html__( '%d intl / web-form excluded &rarr;', 'royal-lead-manager' ),
+						(int) $excluded_count
+					);
+					?>
+				</a>
+			<?php endif; ?>
 		</div>
 
 		<div class="rlm-batch-controls">
@@ -113,16 +125,18 @@ foreach ( $items as $it ) {
 				<textarea class="rlm-textarea rlm-batch-msg" rows="4"><?php echo esc_textarea( $entry['message'] ); ?></textarea>
 
 				<div class="rlm-batch-card-actions">
-					<a
-						href="<?php echo esc_url( $entry['whatsapp_url'] ); ?>"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="rlm-btn rlm-btn-whatsapp rlm-batch-wa-link"
-						data-phone="<?php echo esc_attr( RLM_Helpers::phone_to_international( $lead['phone'] ) ); ?>"
-					>
-						<span class="dashicons dashicons-format-chat"></span>
-						<?php esc_html_e( 'Open WhatsApp', 'royal-lead-manager' ); ?>
-					</a>
+					<?php if ( ! empty( $entry['whatsapp_url'] ) ) : ?>
+						<a
+							href="<?php echo esc_url( $entry['whatsapp_url'] ); ?>"
+							target="_blank"
+							rel="noopener noreferrer"
+							class="rlm-btn rlm-btn-whatsapp rlm-batch-wa-link"
+							data-phone="<?php echo esc_attr( RLM_Helpers::phone_to_international( $lead['phone'] ) ); ?>"
+						>
+							<span class="dashicons dashicons-format-chat"></span>
+							<?php esc_html_e( 'Open WhatsApp', 'royal-lead-manager' ); ?>
+						</a>
+					<?php endif; ?>
 					<div class="rlm-batch-quick">
 						<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-success rlm-js-batch-act" data-action="sent" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>"><?php esc_html_e( 'Sent', 'royal-lead-manager' ); ?></button>
 						<button type="button" class="rlm-btn rlm-btn-sm rlm-btn-danger-outline rlm-js-batch-act" data-action="no_whatsapp" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>"><?php esc_html_e( 'No WhatsApp', 'royal-lead-manager' ); ?></button>

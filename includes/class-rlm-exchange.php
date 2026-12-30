@@ -202,32 +202,51 @@ class RLM_Exchange {
 
 		if ( ! empty( $data['leads'] ) && is_array( $data['leads'] ) ) {
 			foreach ( $data['leads'] as $lead ) {
-				if ( ! is_array( $lead ) || empty( $lead['phone'] ) || empty( $lead['name'] ) ) {
+				if ( ! is_array( $lead ) || empty( $lead['name'] ) ) {
 					continue;
 				}
-				if ( RLM_Leads::find_by_phone( $lead['phone'] ) ) {
+				$lead_phone   = isset( $lead['phone'] ) ? trim( (string) $lead['phone'] ) : '';
+				$lead_website = isset( $lead['website'] ) ? trim( (string) $lead['website'] ) : '';
+				$lead_email   = isset( $lead['email'] ) ? trim( (string) $lead['email'] ) : '';
+				if ( '' === $lead_phone && '' === $lead_website && '' === $lead_email ) {
+					continue;
+				}
+				if ( '' !== $lead_phone && RLM_Leads::find_by_phone( $lead_phone ) ) {
+					$stats['leads_skipped']++;
+					continue;
+				}
+				if ( '' === $lead_phone && '' !== $lead_website && RLM_Leads::find_by_website_domain( $lead_website ) ) {
 					$stats['leads_skipped']++;
 					continue;
 				}
 				$input = array(
-					'name'            => isset( $lead['name'] ) ? $lead['name'] : '',
-					'phone'           => isset( $lead['phone'] ) ? $lead['phone'] : '',
-					'email'           => isset( $lead['email'] ) ? $lead['email'] : '',
-					'type'            => isset( $lead['type'] ) ? $lead['type'] : 'other',
-					'area'            => isset( $lead['area'] ) ? $lead['area'] : '',
-					'address'         => isset( $lead['address'] ) ? $lead['address'] : '',
-					'website'         => isset( $lead['website'] ) ? $lead['website'] : '',
-					'facebook'        => isset( $lead['facebook'] ) ? $lead['facebook'] : '',
-					'product'         => isset( $lead['product'] ) ? $lead['product'] : '',
-					'source'          => isset( $lead['source'] ) ? $lead['source'] : '',
-					'status'          => isset( $lead['status'] ) ? $lead['status'] : 'new',
-					'whatsapp_status' => isset( $lead['whatsapp_status'] ) ? $lead['whatsapp_status'] : 'unknown',
-					'opt_out'         => ! empty( $lead['opt_out'] ) ? 1 : 0,
-					'last_contact'    => isset( $lead['last_contact'] ) ? $lead['last_contact'] : '',
-					'next_followup'   => isset( $lead['next_followup'] ) ? $lead['next_followup'] : '',
-					'notes'           => isset( $lead['notes'] ) ? $lead['notes'] : '',
-					'tags'            => isset( $lead['tags'] ) ? RLM_Helpers::decode_tags( $lead['tags'] ) : array(),
-					'custom_fields'   => isset( $lead['custom_fields'] ) ? $lead['custom_fields'] : array(),
+					'name'                  => isset( $lead['name'] ) ? $lead['name'] : '',
+					'phone'                 => $lead_phone,
+					'email'                 => $lead_email,
+					'type'                  => isset( $lead['type'] ) ? $lead['type'] : 'other',
+					'area'                  => isset( $lead['area'] ) ? $lead['area'] : '',
+					'address'               => isset( $lead['address'] ) ? $lead['address'] : '',
+					'website'               => $lead_website,
+					'contact_form_url'      => isset( $lead['contact_form_url'] ) ? $lead['contact_form_url'] : '',
+					'facebook'              => isset( $lead['facebook'] ) ? $lead['facebook'] : '',
+					'country'               => isset( $lead['country'] ) ? $lead['country'] : '',
+					'segment'               => isset( $lead['segment'] ) ? $lead['segment'] : '',
+					'priority_tier'         => isset( $lead['priority_tier'] ) ? $lead['priority_tier'] : '',
+					'icp_score'             => isset( $lead['icp_score'] ) ? $lead['icp_score'] : null,
+					'buying_signal'         => isset( $lead['buying_signal'] ) ? $lead['buying_signal'] : '',
+					'relevant_offer'        => isset( $lead['relevant_offer'] ) ? $lead['relevant_offer'] : '',
+					'outreach_channel'      => isset( $lead['outreach_channel'] ) ? $lead['outreach_channel'] : '',
+					'confirmation_evidence' => isset( $lead['confirmation_evidence'] ) ? $lead['confirmation_evidence'] : '',
+					'product'               => isset( $lead['product'] ) ? $lead['product'] : '',
+					'source'                => isset( $lead['source'] ) ? $lead['source'] : '',
+					'status'                => isset( $lead['status'] ) ? $lead['status'] : 'new',
+					'whatsapp_status'       => isset( $lead['whatsapp_status'] ) ? $lead['whatsapp_status'] : 'unknown',
+					'opt_out'               => ! empty( $lead['opt_out'] ) ? 1 : 0,
+					'last_contact'          => isset( $lead['last_contact'] ) ? $lead['last_contact'] : '',
+					'next_followup'         => isset( $lead['next_followup'] ) ? $lead['next_followup'] : '',
+					'notes'                 => isset( $lead['notes'] ) ? $lead['notes'] : '',
+					'tags'                  => isset( $lead['tags'] ) ? RLM_Helpers::decode_tags( $lead['tags'] ) : array(),
+					'custom_fields'         => isset( $lead['custom_fields'] ) ? $lead['custom_fields'] : array(),
 				);
 				$res   = RLM_Leads::create( $input );
 				if ( ! is_wp_error( $res ) ) {

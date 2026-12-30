@@ -88,7 +88,43 @@ class RLM_Duplicates {
 			}
 		}
 
-		// 3. Exact case-insensitive name match.
+		// 3. Same non-empty normalized website domain match.
+		$site_rows = $wpdb->get_results(
+			"SELECT id, website FROM {$table} WHERE website != '' ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		$domain_map = array();
+		foreach ( (array) $site_rows as $sr ) {
+			$dom = RLM_Helpers::normalize_domain( $sr['website'] );
+			if ( '' !== $dom ) {
+				$domain_map[ $dom ][] = (int) $sr['id'];
+			}
+		}
+		foreach ( $domain_map as $dom => $dom_ids ) {
+			if ( count( $dom_ids ) < 2 ) {
+				continue;
+			}
+			$placeholders = implode( ',', array_fill( 0, count( $dom_ids ), '%d' ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE id IN ({$placeholders}) ORDER BY id ASC", $dom_ids ), ARRAY_A );
+			if ( count( $rows ) > 1 ) {
+				$sig = implode( ',', wp_list_pluck( $rows, 'id' ) );
+				if ( ! isset( $seen[ $sig ] ) ) {
+					$seen[ $sig ] = true;
+					$groups[]     = array(
+						'reason' => 'website',
+						'label'  => __( 'Same Domain', 'royal-lead-manager' ),
+						'key'    => $dom,
+						'leads'  => $rows,
+					);
+				}
+			}
+			if ( count( $groups ) >= $limit ) {
+				return $groups;
+			}
+		}
+
+		// 4. Exact case-insensitive name match.
 		$name_dupes = $wpdb->get_col(
 			"SELECT LOWER(TRIM(name)) AS n FROM {$table} WHERE name != '' GROUP BY n HAVING COUNT(*) > 1 LIMIT 30" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
@@ -149,11 +185,14 @@ class RLM_Duplicates {
 		}
 
 		$update = array();
-		$fill   = array( 'email', 'area', 'address', 'website', 'facebook', 'product', 'source', 'last_contact', 'next_followup' );
+		$fill   = array( 'phone', 'email', 'area', 'address', 'website', 'contact_form_url', 'facebook', 'country', 'segment', 'priority_tier', 'buying_signal', 'relevant_offer', 'outreach_channel', 'confirmation_evidence', 'product', 'source', 'last_contact', 'next_followup' );
 		foreach ( $fill as $col ) {
 			if ( empty( $primary[ $col ] ) && ! empty( $secondary[ $col ] ) ) {
 				$update[ $col ] = $secondary[ $col ];
 			}
+		}
+		if ( ( ! isset( $primary['icp_score'] ) || null === $primary['icp_score'] || '' === $primary['icp_score'] ) && isset( $secondary['icp_score'] ) && null !== $secondary['icp_score'] && '' !== $secondary['icp_score'] ) {
+			$update['icp_score'] = (int) $secondary['icp_score'];
 		}
 
 		if ( 'unknown' === $primary['whatsapp_status'] && 'unknown' !== $secondary['whatsapp_status'] ) {

@@ -15,20 +15,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $lead_fields = array(
-	''                => __( '— Skip Column —', 'royal-lead-manager' ),
-	'name'            => __( 'Name (Required)', 'royal-lead-manager' ),
-	'phone'           => __( 'Phone (Required, BD)', 'royal-lead-manager' ),
-	'type'            => __( 'Type', 'royal-lead-manager' ),
-	'area'            => __( 'Area', 'royal-lead-manager' ),
-	'address'         => __( 'Address', 'royal-lead-manager' ),
-	'email'           => __( 'Email', 'royal-lead-manager' ),
-	'website'         => __( 'Website', 'royal-lead-manager' ),
-	'facebook'        => __( 'Facebook', 'royal-lead-manager' ),
-	'product'         => __( 'Product', 'royal-lead-manager' ),
-	'source'          => __( 'Source', 'royal-lead-manager' ),
-	'status'          => __( 'Status', 'royal-lead-manager' ),
-	'whatsapp_status' => __( 'WhatsApp Status', 'royal-lead-manager' ),
-	'notes'           => __( 'Notes', 'royal-lead-manager' ),
+	''                      => __( '— Skip Column —', 'royal-lead-manager' ),
+	'name'                  => __( 'Name (Required)', 'royal-lead-manager' ),
+	'phone'                 => __( 'Phone (Optional, BD or +E.164)', 'royal-lead-manager' ),
+	'type'                  => __( 'Type', 'royal-lead-manager' ),
+	'area'                  => __( 'Area', 'royal-lead-manager' ),
+	'country'               => __( 'Country', 'royal-lead-manager' ),
+	'address'               => __( 'Address', 'royal-lead-manager' ),
+	'email'                 => __( 'Email', 'royal-lead-manager' ),
+	'website'               => __( 'Website', 'royal-lead-manager' ),
+	'contact_form_url'      => __( 'Contact Form URL', 'royal-lead-manager' ),
+	'facebook'              => __( 'Facebook', 'royal-lead-manager' ),
+	'segment'               => __( 'Segment', 'royal-lead-manager' ),
+	'priority_tier'         => __( 'Priority Tier', 'royal-lead-manager' ),
+	'icp_score'             => __( 'ICP Score', 'royal-lead-manager' ),
+	'buying_signal'         => __( 'Buying Signal', 'royal-lead-manager' ),
+	'relevant_offer'        => __( 'Relevant Offer', 'royal-lead-manager' ),
+	'outreach_channel'      => __( 'Outreach Channel', 'royal-lead-manager' ),
+	'confirmation_evidence' => __( 'Confirmation Evidence', 'royal-lead-manager' ),
+	'product'               => __( 'Product', 'royal-lead-manager' ),
+	'source'                => __( 'Source', 'royal-lead-manager' ),
+	'status'                => __( 'Status', 'royal-lead-manager' ),
+	'whatsapp_status'       => __( 'WhatsApp Status', 'royal-lead-manager' ),
+	'next_followup'         => __( 'Next Follow-up Date', 'royal-lead-manager' ),
+	'notes'                 => __( 'Notes', 'royal-lead-manager' ),
 );
 
 $rlm_statuses = RLM_Settings::get_statuses();
@@ -348,7 +358,7 @@ $backup_url   = wp_nonce_url( add_query_arg( 'rlm_export', 'backup', admin_url( 
 				</div>
 
 				<div class="rlm-drawer-footer">
-					<span class="rlm-muted"><?php esc_html_e( 'Name and Phone columns are required.', 'royal-lead-manager' ); ?></span>
+					<span class="rlm-muted"><?php esc_html_e( 'Name and at least one of Phone, Website, or Email are required.', 'royal-lead-manager' ); ?></span>
 					<div class="rlm-drawer-footer-actions">
 						<button type="button" class="rlm-btn rlm-btn-ghost" data-rlm-drawer-close><?php esc_html_e( 'Close', 'royal-lead-manager' ); ?></button>
 						<button type="submit" class="rlm-btn rlm-btn-primary">

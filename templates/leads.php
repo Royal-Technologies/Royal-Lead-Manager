@@ -15,22 +15,41 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$rlm_statuses     = RLM_Settings::get_statuses();
-$rlm_types        = RLM_Settings::get_lead_types();
-$auto_open_drawer = isset( $auto_open_drawer ) ? $auto_open_drawer : '';
-$auto_lead_id     = isset( $auto_lead_id ) ? (int) $auto_lead_id : 0;
-$all_tags         = isset( $all_tags ) && is_array( $all_tags ) ? $all_tags : array();
-$duplicate_groups = isset( $duplicate_groups ) && is_array( $duplicate_groups ) ? $duplicate_groups : array();
-$export_args      = array(
-	'rlm_export'      => 'csv',
-	's'               => $filters['search'],
-	'type'            => $filters['type'],
-	'product'         => $filters['product'],
-	'status'          => $filters['status'],
-	'whatsapp_status' => $filters['whatsapp_status'],
-	'area'            => $filters['area'],
-	'tag'             => isset( $filters['tag'] ) ? $filters['tag'] : '',
-	'min_score'       => isset( $filters['min_score'] ) ? $filters['min_score'] : '',
+$rlm_statuses      = RLM_Settings::get_statuses();
+$rlm_types         = RLM_Settings::get_lead_types();
+$countries         = isset( $countries ) && is_array( $countries ) ? $countries : array();
+$outreach_channels = isset( $outreach_channels ) && is_array( $outreach_channels ) ? $outreach_channels : RLM_Helpers::get_outreach_channels();
+$auto_open_drawer  = isset( $auto_open_drawer ) ? $auto_open_drawer : '';
+$auto_lead_id      = isset( $auto_lead_id ) ? (int) $auto_lead_id : 0;
+$all_tags          = isset( $all_tags ) && is_array( $all_tags ) ? $all_tags : array();
+$duplicate_groups  = isset( $duplicate_groups ) && is_array( $duplicate_groups ) ? $duplicate_groups : array();
+$country_options   = array();
+$country_seen      = array();
+foreach ( $countries as $ctry ) {
+	$c_key = strtolower( trim( (string) $ctry ) );
+	if ( '' !== $c_key && ! isset( $country_seen[ $c_key ] ) ) {
+		$country_seen[ $c_key ] = true;
+		$country_options[]      = trim( (string) $ctry );
+	}
+}
+$selected_country = isset( $filters['country'] ) ? trim( (string) $filters['country'] ) : '';
+if ( '' !== $selected_country && ! isset( $country_seen[ strtolower( $selected_country ) ] ) ) {
+	$country_options[] = $selected_country;
+}
+$export_args       = array(
+	'rlm_export'       => 'csv',
+	's'                => $filters['search'],
+	'type'             => $filters['type'],
+	'product'          => $filters['product'],
+	'status'           => $filters['status'],
+	'whatsapp_status'  => $filters['whatsapp_status'],
+	'area'             => $filters['area'],
+	'country'          => isset( $filters['country'] ) ? $filters['country'] : '',
+	'outreach_channel' => isset( $filters['outreach_channel'] ) ? $filters['outreach_channel'] : '',
+	'segment'          => isset( $filters['segment'] ) ? $filters['segment'] : '',
+	'priority_tier'    => isset( $filters['priority_tier'] ) ? $filters['priority_tier'] : '',
+	'tag'              => isset( $filters['tag'] ) ? $filters['tag'] : '',
+	'min_score'        => isset( $filters['min_score'] ) ? $filters['min_score'] : '',
 );
 $export_url       = wp_nonce_url( add_query_arg( $export_args, admin_url( 'admin.php?page=rlm-leads' ) ), 'rlm_export_csv' );
 $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, array( 'rlm_export' => 'xlsx' ) ), admin_url( 'admin.php?page=rlm-leads' ) ), 'rlm_export_csv' );
@@ -45,7 +64,7 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 <section class="rlm-card">
 	<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="rlm-filter-bar">
 		<input type="hidden" name="page" value="rlm-leads" />
-		<input type="search" name="s" value="<?php echo esc_attr( $filters['search'] ); ?>" placeholder="<?php esc_attr_e( 'Search name, phone, email, area...', 'royal-lead-manager' ); ?>" class="rlm-input" />
+		<input type="search" name="s" value="<?php echo esc_attr( $filters['search'] ); ?>" placeholder="<?php esc_attr_e( 'Search name, phone, email, website, country...', 'royal-lead-manager' ); ?>" class="rlm-input" />
 		<select name="type" class="rlm-select">
 			<option value=""><?php esc_html_e( 'All Types', 'royal-lead-manager' ); ?></option>
 			<?php foreach ( $rlm_types as $slug => $label ) : ?>
@@ -74,6 +93,18 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 			<option value=""><?php esc_html_e( 'All Areas', 'royal-lead-manager' ); ?></option>
 			<?php foreach ( $areas as $area ) : ?>
 				<option value="<?php echo esc_attr( $area ); ?>" <?php selected( $filters['area'], $area ); ?>><?php echo esc_html( $area ); ?></option>
+			<?php endforeach; ?>
+		</select>
+		<select name="country" class="rlm-select">
+			<option value=""><?php esc_html_e( 'All Countries', 'royal-lead-manager' ); ?></option>
+			<?php foreach ( $country_options as $ctry ) : ?>
+				<option value="<?php echo esc_attr( $ctry ); ?>" <?php selected( strtolower( $selected_country ), strtolower( $ctry ) ); ?>><?php echo esc_html( $ctry ); ?></option>
+			<?php endforeach; ?>
+		</select>
+		<select name="outreach_channel" class="rlm-select">
+			<option value=""><?php esc_html_e( 'All Channels', 'royal-lead-manager' ); ?></option>
+			<?php foreach ( $outreach_channels as $ch_slug => $ch_label ) : ?>
+				<option value="<?php echo esc_attr( $ch_slug ); ?>" <?php selected( isset( $filters['outreach_channel'] ) ? $filters['outreach_channel'] : '', $ch_slug ); ?>><?php echo esc_html( $ch_label ); ?></option>
 			<?php endforeach; ?>
 		</select>
 		<select name="tag" class="rlm-select">
@@ -126,6 +157,10 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 		<input type="hidden" name="f_status" value="<?php echo esc_attr( $filters['status'] ); ?>" />
 		<input type="hidden" name="f_whatsapp_status" value="<?php echo esc_attr( $filters['whatsapp_status'] ); ?>" />
 		<input type="hidden" name="f_area" value="<?php echo esc_attr( $filters['area'] ); ?>" />
+		<input type="hidden" name="f_country" value="<?php echo esc_attr( isset( $filters['country'] ) ? $filters['country'] : '' ); ?>" />
+		<input type="hidden" name="f_outreach_channel" value="<?php echo esc_attr( isset( $filters['outreach_channel'] ) ? $filters['outreach_channel'] : '' ); ?>" />
+		<input type="hidden" name="f_segment" value="<?php echo esc_attr( isset( $filters['segment'] ) ? $filters['segment'] : '' ); ?>" />
+		<input type="hidden" name="f_priority_tier" value="<?php echo esc_attr( isset( $filters['priority_tier'] ) ? $filters['priority_tier'] : '' ); ?>" />
 		<input type="hidden" name="f_tag" value="<?php echo esc_attr( isset( $filters['tag'] ) ? $filters['tag'] : '' ); ?>" />
 		<input type="hidden" name="f_min_score" value="<?php echo esc_attr( isset( $filters['min_score'] ) ? $filters['min_score'] : '' ); ?>" />
 
@@ -216,12 +251,28 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 								<?php endif; ?>
 							</td>
 							<td>
-								<span class="rlm-mono"><?php echo esc_html( $lead['phone'] ); ?></span>
+								<?php if ( '' !== trim( (string) $lead['phone'] ) ) : ?>
+									<span class="rlm-mono"><?php echo esc_html( $lead['phone'] ); ?></span>
+								<?php else : ?>
+									<span class="rlm-muted">&mdash;</span>
+								<?php endif; ?>
+								<?php if ( ! empty( $lead['outreach_channel'] ) ) : ?>
+									<?php $ch_lbl = isset( $outreach_channels[ $lead['outreach_channel'] ] ) ? $outreach_channels[ $lead['outreach_channel'] ] : RLM_Helpers::humanize_slug( $lead['outreach_channel'] ); ?>
+									<div class="rlm-cell-sub"><span class="rlm-badge rlm-badge-neutral" style="font-size:10px;padding:1px 6px;"><?php echo esc_html( $ch_lbl ); ?></span></div>
+								<?php endif; ?>
 							</td>
 							<td>
 								<span class="rlm-badge rlm-badge-soft"><?php echo esc_html( $type_label ); ?></span>
-								<?php if ( ! empty( $lead['area'] ) ) : ?>
-									<div class="rlm-cell-sub"><?php echo esc_html( $lead['area'] ); ?></div>
+								<?php
+								$loc_parts = array_filter(
+									array(
+										! empty( $lead['area'] ) ? $lead['area'] : '',
+										! empty( $lead['country'] ) ? $lead['country'] : '',
+									)
+								);
+								if ( ! empty( $loc_parts ) ) :
+									?>
+									<div class="rlm-cell-sub"><?php echo esc_html( implode( ', ', $loc_parts ) ); ?></div>
 								<?php endif; ?>
 							</td>
 							<td><?php echo esc_html( $lead['product'] ? $lead['product'] : '—' ); ?></td>
@@ -246,9 +297,15 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 							<td><?php echo esc_html( ! empty( $lead['next_followup'] ) ? $lead['next_followup'] : '—' ); ?></td>
 							<td class="rlm-actions-cell">
 								<div class="rlm-action-group">
-									<a href="<?php echo esc_url( RLM_Helpers::build_whatsapp_url( $lead['phone'] ) ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa" title="<?php esc_attr_e( 'Open WhatsApp', 'royal-lead-manager' ); ?>">
-										<span class="dashicons dashicons-format-chat"></span>
-									</a>
+									<?php if ( '' !== trim( (string) $lead['phone'] ) ) : ?>
+										<a href="<?php echo esc_url( RLM_Helpers::build_whatsapp_url( $lead['phone'] ) ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa" title="<?php esc_attr_e( 'Open WhatsApp', 'royal-lead-manager' ); ?>">
+											<span class="dashicons dashicons-format-chat"></span>
+										</a>
+									<?php elseif ( ! empty( $lead['contact_form_url'] ) ) : ?>
+										<a href="<?php echo esc_url( $lead['contact_form_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn" title="<?php esc_attr_e( 'Open Contact Form', 'royal-lead-manager' ); ?>">
+											<span class="dashicons dashicons-external"></span>
+										</a>
+									<?php endif; ?>
 									<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $lead['id'] ) ) ); ?>" class="rlm-icon-btn" title="<?php esc_attr_e( 'View', 'royal-lead-manager' ); ?>">
 										<span class="dashicons dashicons-visibility"></span>
 									</a>
@@ -299,13 +356,18 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 									<a href="<?php echo esc_url( RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $kl['id'] ) ) ); ?>" class="rlm-lead-name" style="font-size:13px;">
 										<?php echo esc_html( $kl['name'] ); ?>
 									</a>
-									<div class="rlm-cell-sub"><?php echo esc_html( $kl['phone'] ); ?></div>
+									<?php $kl_contact = '' !== trim( (string) $kl['phone'] ) ? $kl['phone'] : ( ! empty( $kl['country'] ) ? $kl['country'] : ( ! empty( $kl['email'] ) ? $kl['email'] : ( ! empty( $kl['website'] ) ? RLM_Helpers::normalize_domain( $kl['website'] ) : '—' ) ) ); ?>
+									<div class="rlm-cell-sub"><?php echo esc_html( $kl_contact ); ?></div>
 									<?php if ( ! empty( $kl['product'] ) ) : ?>
 										<div class="rlm-cell-sub"><?php echo esc_html( $kl['product'] ); ?></div>
 									<?php endif; ?>
 									<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;">
 										<span class="rlm-badge rlm-badge-soft" style="font-size:10px;"><?php echo esc_html( (string) ( isset( $kl['score'] ) ? $kl['score'] : 0 ) ); ?> pts</span>
-										<a href="<?php echo esc_url( RLM_Helpers::build_whatsapp_url( $kl['phone'] ) ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa" title="WhatsApp"><span class="dashicons dashicons-format-chat"></span></a>
+										<?php if ( '' !== trim( (string) $kl['phone'] ) ) : ?>
+											<a href="<?php echo esc_url( RLM_Helpers::build_whatsapp_url( $kl['phone'] ) ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa" title="WhatsApp"><span class="dashicons dashicons-format-chat"></span></a>
+										<?php elseif ( ! empty( $kl['contact_form_url'] ) ) : ?>
+											<a href="<?php echo esc_url( $kl['contact_form_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn" title="<?php esc_attr_e( 'Open Contact Form', 'royal-lead-manager' ); ?>"><span class="dashicons dashicons-external"></span></a>
+										<?php endif; ?>
 									</div>
 								</div>
 							<?php endforeach; ?>
@@ -352,7 +414,7 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 									<tr>
 										<td>#<?php echo (int) $dl['id']; ?></td>
 										<td><strong><?php echo esc_html( $dl['name'] ); ?></strong></td>
-										<td class="rlm-mono"><?php echo esc_html( $dl['phone'] ); ?></td>
+										<td class="rlm-mono"><?php echo '' !== trim( (string) $dl['phone'] ) ? esc_html( $dl['phone'] ) : '—'; ?></td>
 										<td><?php echo esc_html( $dl['email'] ? $dl['email'] : '—' ); ?></td>
 										<td><?php echo esc_html( $dl['status'] ); ?></td>
 										<td>

@@ -13,6 +13,7 @@ $rlm_types    = RLM_Settings::get_lead_types();
 $rlm_statuses = RLM_Settings::get_statuses();
 $rlm_products = RLM_Settings::get_products();
 $rlm_users    = RLM_Settings::get_assignable_users();
+$rlm_channels = RLM_Helpers::get_outreach_channels();
 ?>
 
 <div class="rlm-drawer-overlay" id="rlm-drawer-lead" role="dialog" aria-modal="true" aria-labelledby="rlm-drawer-lead-title" aria-hidden="true">
@@ -45,9 +46,9 @@ $rlm_users    = RLM_Settings::get_assignable_users();
 					</div>
 
 					<div class="rlm-field">
-						<label for="rlm-phone"><?php esc_html_e( 'Mobile Phone (Bangladesh) *', 'royal-lead-manager' ); ?></label>
-						<input type="text" id="rlm-phone" name="phone" value="" required class="rlm-input" placeholder="01XXXXXXXXX or +8801XXXXXXXXX" />
-						<small class="rlm-help"><?php esc_html_e( 'Automatically normalized to 01XXXXXXXXX format and checked for duplicates.', 'royal-lead-manager' ); ?></small>
+						<label for="rlm-phone"><?php esc_html_e( 'Phone (Optional — BD or +E.164)', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-phone" name="phone" value="" class="rlm-input" placeholder="01XXXXXXXXX or +14155550199" />
+						<small class="rlm-help"><?php esc_html_e( 'Optional if website or email is provided. Supports BD (01XXXXXXXXX) and international E.164 (+countrycode, 7-15 digits).', 'royal-lead-manager' ); ?></small>
 					</div>
 
 					<div class="rlm-field">
@@ -67,6 +68,28 @@ $rlm_users    = RLM_Settings::get_assignable_users();
 					<div class="rlm-field">
 						<label for="rlm-area"><?php esc_html_e( 'Area / Thana / District', 'royal-lead-manager' ); ?></label>
 						<input type="text" id="rlm-area" name="area" value="" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. Mirpur, Dhaka', 'royal-lead-manager' ); ?>" />
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-country"><?php esc_html_e( 'Country', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-country" name="country" list="rlm-country-suggestions" value="" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. Bangladesh, USA, UK', 'royal-lead-manager' ); ?>" />
+						<datalist id="rlm-country-suggestions">
+							<option value="Bangladesh"></option>
+							<option value="USA"></option>
+							<option value="UK"></option>
+							<option value="Canada"></option>
+							<option value="Australia"></option>
+						</datalist>
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-outreach-channel"><?php esc_html_e( 'Outreach Channel', 'royal-lead-manager' ); ?></label>
+						<select id="rlm-outreach-channel" name="outreach_channel" class="rlm-select">
+							<option value=""><?php esc_html_e( 'Unspecified', 'royal-lead-manager' ); ?></option>
+							<?php foreach ( $rlm_channels as $ch_slug => $ch_label ) : ?>
+								<option value="<?php echo esc_attr( $ch_slug ); ?>"><?php echo esc_html( $ch_label ); ?></option>
+							<?php endforeach; ?>
+						</select>
 					</div>
 
 					<div class="rlm-field">
@@ -118,8 +141,43 @@ $rlm_users    = RLM_Settings::get_assignable_users();
 					</div>
 
 					<div class="rlm-field">
+						<label for="rlm-contact-form-url"><?php esc_html_e( 'Contact Form URL', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-contact-form-url" name="contact_form_url" value="" class="rlm-input" placeholder="https://.../contact" />
+					</div>
+
+					<div class="rlm-field">
 						<label for="rlm-facebook"><?php esc_html_e( 'Facebook Page URL', 'royal-lead-manager' ); ?></label>
 						<input type="text" id="rlm-facebook" name="facebook" value="" class="rlm-input" placeholder="https://facebook.com/..." />
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-segment"><?php esc_html_e( 'Segment', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-segment" name="segment" value="" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. White-label agency', 'royal-lead-manager' ); ?>" />
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-priority-tier"><?php esc_html_e( 'Priority Tier', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-priority-tier" name="priority_tier" value="" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. Tier 1, A, High', 'royal-lead-manager' ); ?>" />
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-icp-score"><?php esc_html_e( 'ICP Score', 'royal-lead-manager' ); ?></label>
+						<input type="number" id="rlm-icp-score" name="icp_score" value="" min="0" max="65535" step="1" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. 85', 'royal-lead-manager' ); ?>" />
+					</div>
+
+					<div class="rlm-field rlm-field-full">
+						<label for="rlm-relevant-offer"><?php esc_html_e( 'Relevant Offer', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-relevant-offer" name="relevant_offer" value="" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. White-label WordPress development', 'royal-lead-manager' ); ?>" />
+					</div>
+
+					<div class="rlm-field rlm-field-full">
+						<label for="rlm-buying-signal"><?php esc_html_e( 'Buying Signal', 'royal-lead-manager' ); ?></label>
+						<textarea id="rlm-buying-signal" name="buying_signal" rows="2" class="rlm-textarea"></textarea>
+					</div>
+
+					<div class="rlm-field rlm-field-full">
+						<label for="rlm-confirmation-evidence"><?php esc_html_e( 'Confirmation Evidence', 'royal-lead-manager' ); ?></label>
+						<textarea id="rlm-confirmation-evidence" name="confirmation_evidence" rows="2" class="rlm-textarea"></textarea>
 					</div>
 
 					<div class="rlm-field">
@@ -167,7 +225,7 @@ $rlm_users    = RLM_Settings::get_assignable_users();
 			</div>
 
 			<div class="rlm-drawer-footer">
-				<span class="rlm-muted"><?php esc_html_e( 'Fields marked * are required.', 'royal-lead-manager' ); ?></span>
+				<span class="rlm-muted"><?php esc_html_e( 'Name and at least one of Phone, Website, or Email are required.', 'royal-lead-manager' ); ?></span>
 				<div class="rlm-drawer-footer-actions">
 					<button type="button" class="rlm-btn rlm-btn-ghost" data-rlm-drawer-close><?php esc_html_e( 'Close', 'royal-lead-manager' ); ?></button>
 					<button type="submit" class="rlm-btn rlm-btn-primary" id="rlm-lead-submit-btn">

@@ -305,7 +305,11 @@ $sms_log_url = RLM_Helpers::admin_url( 'campaigns', array( 'tab' => 'sms_logs' )
 								<?php echo esc_html( $lead['name'] ); ?>
 							</a>
 							<div class="rlm-mini-meta">
-								<span><?php echo esc_html( $lead['phone'] ); ?></span>
+								<?php $mini_contact = '' !== trim( (string) $lead['phone'] ) ? $lead['phone'] : ( ! empty( $lead['email'] ) ? $lead['email'] : ( ! empty( $lead['website'] ) ? $lead['website'] : '—' ) ); ?>
+								<span><?php echo esc_html( $mini_contact ); ?></span>
+								<?php if ( ! empty( $lead['country'] ) ) : ?>
+									&middot; <span><?php echo esc_html( $lead['country'] ); ?></span>
+								<?php endif; ?>
 								<?php if ( '' !== $lead['product'] ) : ?>
 									&middot; <span><?php echo esc_html( $lead['product'] ); ?></span>
 								<?php endif; ?>
@@ -315,9 +319,15 @@ $sms_log_url = RLM_Helpers::admin_url( 'campaigns', array( 'tab' => 'sms_logs' )
 							<span class="rlm-badge <?php echo $is_overdue ? 'rlm-badge-danger' : 'rlm-badge-warning'; ?>">
 								<?php echo esc_html( $is_overdue ? __( 'Overdue', 'royal-lead-manager' ) : __( 'Today', 'royal-lead-manager' ) ); ?>
 							</span>
-							<a href="<?php echo esc_url( RLM_Helpers::build_whatsapp_url( $lead['phone'] ) ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa" title="<?php esc_attr_e( 'WhatsApp', 'royal-lead-manager' ); ?>">
-								<span class="dashicons dashicons-format-chat"></span>
-							</a>
+							<?php if ( '' !== trim( (string) $lead['phone'] ) ) : ?>
+								<a href="<?php echo esc_url( RLM_Helpers::build_whatsapp_url( $lead['phone'] ) ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn rlm-icon-wa" title="<?php esc_attr_e( 'WhatsApp', 'royal-lead-manager' ); ?>">
+									<span class="dashicons dashicons-format-chat"></span>
+								</a>
+							<?php elseif ( ! empty( $lead['contact_form_url'] ) ) : ?>
+								<a href="<?php echo esc_url( $lead['contact_form_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-icon-btn" title="<?php esc_attr_e( 'Open Contact Form', 'royal-lead-manager' ); ?>">
+									<span class="dashicons dashicons-external"></span>
+								</a>
+							<?php endif; ?>
 						</div>
 					</div>
 				<?php endforeach; ?>
@@ -409,6 +419,94 @@ $sms_log_url = RLM_Helpers::admin_url( 'campaigns', array( 'tab' => 'sms_logs' )
 							<div class="rlm-bar-fill rlm-fill-emerald" style="width: <?php echo esc_attr( (string) $pct ); ?>%;"></div>
 						</div>
 					</div>
+				<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
+	</section>
+</div>
+
+<?php
+$by_country          = isset( $stats['by_country'] ) && is_array( $stats['by_country'] ) ? $stats['by_country'] : array();
+$by_outreach_channel = isset( $stats['by_outreach_channel'] ) && is_array( $stats['by_outreach_channel'] ) ? $stats['by_outreach_channel'] : array();
+$channel_labels      = RLM_Helpers::get_outreach_channels();
+?>
+<div class="rlm-grid-2">
+	<section class="rlm-card">
+		<div class="rlm-card-header">
+			<h2><?php esc_html_e( 'Leads by Country', 'royal-lead-manager' ); ?></h2>
+		</div>
+		<?php
+		$max_country = max( 1, ! empty( $by_country ) ? max( $by_country ) : 1 );
+		if ( empty( $by_country ) ) :
+			?>
+			<p class="rlm-muted"><?php esc_html_e( 'No countries recorded yet.', 'royal-lead-manager' ); ?></p>
+		<?php else : ?>
+			<div class="rlm-bars">
+				<?php foreach ( $by_country as $country_lbl => $cnt ) : ?>
+					<?php
+					$pct         = round( ( $cnt / $max_country ) * 100 );
+					$is_unspec   = ( 'Unspecified' === $country_lbl );
+					$country_url = $is_unspec ? '' : RLM_Helpers::admin_url( 'leads', array( 'country' => $country_lbl ) );
+					?>
+					<?php if ( '' !== $country_url ) : ?>
+						<a href="<?php echo esc_url( $country_url ); ?>" class="rlm-bar-row rlm-bar-row-link">
+					<?php else : ?>
+						<div class="rlm-bar-row">
+					<?php endif; ?>
+						<div class="rlm-bar-meta">
+							<span><?php echo esc_html( $country_lbl ); ?></span>
+							<strong><?php echo esc_html( (string) $cnt ); ?></strong>
+						</div>
+						<div class="rlm-bar-track">
+							<div class="rlm-bar-fill rlm-fill-sky" style="width: <?php echo esc_attr( (string) $pct ); ?>%;"></div>
+						</div>
+					<?php if ( '' !== $country_url ) : ?>
+						</a>
+					<?php else : ?>
+						</div>
+					<?php endif; ?>
+				<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
+	</section>
+
+	<section class="rlm-card">
+		<div class="rlm-card-header">
+			<h2><?php esc_html_e( 'Leads by Outreach Channel', 'royal-lead-manager' ); ?></h2>
+		</div>
+		<?php
+		$max_ch = max( 1, ! empty( $by_outreach_channel ) ? max( $by_outreach_channel ) : 1 );
+		if ( empty( $by_outreach_channel ) ) :
+			?>
+			<p class="rlm-muted"><?php esc_html_e( 'No outreach channels recorded yet.', 'royal-lead-manager' ); ?></p>
+		<?php else : ?>
+			<div class="rlm-bars">
+				<?php foreach ( $by_outreach_channel as $ch_slug => $cnt ) : ?>
+					<?php
+					$is_unspec = ( 'unspecified' === $ch_slug );
+					$ch_lbl    = $is_unspec
+						? __( 'Unspecified', 'royal-lead-manager' )
+						: ( isset( $channel_labels[ $ch_slug ] ) ? $channel_labels[ $ch_slug ] : RLM_Helpers::humanize_slug( $ch_slug ) );
+					$pct       = round( ( $cnt / $max_ch ) * 100 );
+					$ch_url    = $is_unspec ? '' : RLM_Helpers::admin_url( 'leads', array( 'outreach_channel' => $ch_slug ) );
+					?>
+					<?php if ( '' !== $ch_url ) : ?>
+						<a href="<?php echo esc_url( $ch_url ); ?>" class="rlm-bar-row rlm-bar-row-link">
+					<?php else : ?>
+						<div class="rlm-bar-row">
+					<?php endif; ?>
+						<div class="rlm-bar-meta">
+							<span><?php echo esc_html( $ch_lbl ); ?></span>
+							<strong><?php echo esc_html( (string) $cnt ); ?></strong>
+						</div>
+						<div class="rlm-bar-track">
+							<div class="rlm-bar-fill rlm-fill-ch-<?php echo esc_attr( sanitize_html_class( $ch_slug ) ); ?>" style="width: <?php echo esc_attr( (string) $pct ); ?>%;"></div>
+						</div>
+					<?php if ( '' !== $ch_url ) : ?>
+						</a>
+					<?php else : ?>
+						</div>
+					<?php endif; ?>
 				<?php endforeach; ?>
 			</div>
 		<?php endif; ?>

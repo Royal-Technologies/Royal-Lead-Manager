@@ -241,6 +241,7 @@
 		$('#rlm-type').val('other');
 		$('#rlm-status').val('new');
 		$('#rlm-wa-status').val('unknown');
+		$('#rlm-outreach-channel').val('');
 		$('#rlm-assigned').val('0');
 		$('#rlm-opt-out').prop('checked', false);
 		$('#rlm-lead-drawer-loading').hide();
@@ -263,13 +264,22 @@
 		$('#rlm-type').val(lead.type || 'other');
 		$('#rlm-email').val(lead.email || '');
 		$('#rlm-area').val(lead.area || '');
+		$('#rlm-country').val(lead.country || '');
 		$('#rlm-product').val(lead.product || '');
 		$('#rlm-status').val(lead.status || 'new');
 		$('#rlm-wa-status').val(lead.whatsapp_status || 'unknown');
+		$('#rlm-outreach-channel').val(lead.outreach_channel || '');
 		$('#rlm-source').val(lead.source || '');
 		$('#rlm-assigned').val(lead.assigned_to ? String(lead.assigned_to) : '0');
 		$('#rlm-website').val(lead.website || '');
+		$('#rlm-contact-form-url').val(lead.contact_form_url || '');
 		$('#rlm-facebook').val(lead.facebook || '');
+		$('#rlm-segment').val(lead.segment || '');
+		$('#rlm-priority-tier').val(lead.priority_tier || '');
+		$('#rlm-icp-score').val(lead.icp_score !== null && typeof lead.icp_score !== 'undefined' ? String(lead.icp_score) : '');
+		$('#rlm-relevant-offer').val(lead.relevant_offer || '');
+		$('#rlm-buying-signal').val(lead.buying_signal || '');
+		$('#rlm-confirmation-evidence').val(lead.confirmation_evidence || '');
 		$('#rlm-last-contact').val(lead.last_contact || '');
 		$('#rlm-next-followup').val(lead.next_followup || '');
 		$('#rlm-address').val(lead.address || '');
@@ -1386,6 +1396,11 @@
 					msg += ' Total SMS parts: ' + (resp.data.total_parts || 0);
 					if (resp.data.estimated_cost > 0) {
 						msg += ' · Estimated cost: ' + resp.data.estimated_cost;
+					}
+					var skNo = parseInt(resp.data.skipped_no_phone, 10) || 0;
+					var skIntl = parseInt(resp.data.skipped_non_bd, 10) || 0;
+					if (skNo > 0 || skIntl > 0) {
+						msg += ' · Skipped: ' + (skNo + skIntl) + ' (' + skNo + ' no phone, ' + skIntl + ' non-BD)';
 					}
 				}
 				$form.find('.rlm-seg-summary').text(msg);

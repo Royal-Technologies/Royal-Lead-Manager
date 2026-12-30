@@ -266,9 +266,55 @@ class RLM_Queue {
 			$body    = isset( $payload['body'] ) ? $payload['body'] : '';
 			$res     = RLM_Campaigns::send_email( $to, $subject, $body, $lead_id, $campaign_id );
 		} else {
-			$phone = isset( $payload['to'] ) ? $payload['to'] : $lead['phone'];
-			$body  = isset( $payload['body'] ) ? $payload['body'] : '';
-			$res   = RLM_Campaigns::send_sms_via_gateway( $phone, $body );
+			$phone      = isset( $payload['to'] ) ? trim( (string) $payload['to'] ) : trim( (string) $lead['phone'] );
+			$normalized = RLM_Helpers::normalize_phone( $phone );
+			if ( '' === $phone || '' === $normalized ) {
+				$wpdb->update(
+					$queue_tbl,
+					array(
+						'status'   => 'skipped',
+						'attempts' => $attempts,
+						'sent_at'  => $now,
+						'error'    => __( 'Skipped: lead has no phone number.', 'royal-lead-manager' ),
+					),
+					array( 'id' => $queue_id ),
+					array( '%s', '%d', '%s', '%s' ),
+					array( '%d' )
+				);
+				return 'skipped';
+			}
+			if ( ! RLM_Helpers::is_valid_bd_phone( $normalized ) ) {
+				$wpdb->update(
+					$queue_tbl,
+					array(
+						'status'   => 'skipped',
+						'attempts' => $attempts,
+						'sent_at'  => $now,
+						'error'    => __( 'Skipped: only Bangladeshi mobile numbers (01XXXXXXXXX) are supported for SMS.', 'royal-lead-manager' ),
+					),
+					array( 'id' => $queue_id ),
+					array( '%s', '%d', '%s', '%s' ),
+					array( '%d' )
+				);
+				return 'skipped';
+			}
+			$body = isset( $payload['body'] ) ? $payload['body'] : '';
+			$res  = RLM_Campaigns::send_sms_via_gateway( $normalized, $body );
+			if ( ! empty( $res['skipped'] ) ) {
+				$wpdb->update(
+					$queue_tbl,
+					array(
+						'status'   => 'skipped',
+						'attempts' => $attempts,
+						'sent_at'  => $now,
+						'error'    => isset( $res['error'] ) ? sanitize_text_field( (string) $res['error'] ) : __( 'Skipped: lead has no phone number.', 'royal-lead-manager' ),
+					),
+					array( 'id' => $queue_id ),
+					array( '%s', '%d', '%s', '%s' ),
+					array( '%d' )
+				);
+				return 'skipped';
+			}
 			if ( ! empty( $res['response'] ) ) {
 				$payload['gateway_response'] = $res['response'];
 			}
@@ -279,7 +325,7 @@ class RLM_Queue {
 			RLM_Campaigns::log_sms(
 				array(
 					'lead_id'      => $lead_id,
-					'phone'        => $phone,
+					'phone'        => $normalized,
 					'category'     => sprintf( 'campaign:%d', $campaign_id ),
 					'message'      => $body,
 					'parts'        => $sms_parts,

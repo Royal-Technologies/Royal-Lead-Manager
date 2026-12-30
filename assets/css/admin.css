@@ -952,6 +952,9 @@ a.rlm-kpi-card:hover {
 .rlm-filter-actions .rlm-btn-export {
 	margin-left: auto;
 }
+.rlm-filter-actions .rlm-btn-export ~ .rlm-btn-export {
+	margin-left: 0;
+}
 
 .rlm-bulk-bar {
 	display: flex;
@@ -1397,6 +1400,26 @@ table.rlm-datatable.rlm-sms-logs-table td.rlm-sms-col-action {
 }
 .rlm-fill-indigo { background: var(--rlm-indigo); }
 .rlm-fill-emerald { background: var(--rlm-emerald); }
+.rlm-fill-sky { background: var(--rlm-sky); }
+.rlm-fill-teal { background: var(--rlm-teal); }
+.rlm-fill-ch-whatsapp { background: var(--rlm-whatsapp); }
+.rlm-fill-ch-sms { background: var(--rlm-amber); }
+.rlm-fill-ch-email { background: var(--rlm-sky); }
+.rlm-fill-ch-web_form { background: var(--rlm-indigo); }
+.rlm-fill-ch-phone { background: var(--rlm-teal); }
+.rlm-fill-ch-unspecified { background: #94a3b8; }
+a.rlm-bar-row-link {
+	display: block;
+	color: inherit;
+	text-decoration: none;
+	border-radius: 6px;
+	padding: 2px 4px;
+	margin: -2px -4px;
+	transition: background 0.15s ease;
+}
+a.rlm-bar-row-link:hover {
+	background: #f8fafc;
+}
 .rlm-fill-status-new { background: var(--rlm-indigo); }
 .rlm-fill-status-batch_given { background: #7e22ce; }
 .rlm-fill-status-contacted { background: var(--rlm-sky); }

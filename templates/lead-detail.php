@@ -16,9 +16,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $rlm_statuses   = RLM_Settings::get_statuses();
 $rlm_types      = RLM_Settings::get_lead_types();
+$rlm_channels   = RLM_Helpers::get_outreach_channels();
 $activity_types = RLM_Helpers::get_activity_type_labels();
-$default_wa_msg = ! empty( $wa_templates ) ? RLM_Templates::render( $wa_templates[0]['body'], $lead ) : '';
-$wa_url         = RLM_Helpers::build_whatsapp_url( $lead['phone'], $default_wa_msg );
+$has_phone      = '' !== trim( (string) $lead['phone'] );
+$default_wa_msg = ( $has_phone && ! empty( $wa_templates ) ) ? RLM_Templates::render( $wa_templates[0]['body'], $lead ) : '';
+$wa_url         = $has_phone ? RLM_Helpers::build_whatsapp_url( $lead['phone'], $default_wa_msg ) : '';
 $assigned_user  = ! empty( $lead['assigned_to'] ) ? get_userdata( (int) $lead['assigned_to'] ) : false;
 $wa_labels      = array(
 	'unknown' => __( 'Unknown', 'royal-lead-manager' ),
@@ -61,15 +63,22 @@ $wa_label       = isset( $wa_labels[ $lead['whatsapp_status'] ] ) ? $wa_labels[ 
 			</div>
 
 			<div class="rlm-detail-grid">
-				<div><span class="rlm-detail-label"><?php esc_html_e( 'Phone', 'royal-lead-manager' ); ?></span><strong class="rlm-mono"><?php echo esc_html( $lead['phone'] ); ?></strong></div>
+				<div><span class="rlm-detail-label"><?php esc_html_e( 'Phone', 'royal-lead-manager' ); ?></span><strong class="rlm-mono"><?php echo $has_phone ? esc_html( $lead['phone'] ) : '—'; ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Email', 'royal-lead-manager' ); ?></span><strong><?php echo $lead['email'] ? '<a href="mailto:' . esc_attr( $lead['email'] ) . '">' . esc_html( $lead['email'] ) . '</a>' : '—'; ?></strong></div>
+				<div><span class="rlm-detail-label"><?php esc_html_e( 'Country', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( ! empty( $lead['country'] ) ? $lead['country'] : '—' ); ?></strong></div>
+				<div><span class="rlm-detail-label"><?php esc_html_e( 'Outreach Channel', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( ! empty( $lead['outreach_channel'] ) ? ( isset( $rlm_channels[ $lead['outreach_channel'] ] ) ? $rlm_channels[ $lead['outreach_channel'] ] : RLM_Helpers::humanize_slug( $lead['outreach_channel'] ) ) : '—' ); ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Area', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( $lead['area'] ? $lead['area'] : '—' ); ?></strong></div>
+				<div><span class="rlm-detail-label"><?php esc_html_e( 'Segment', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( ! empty( $lead['segment'] ) ? $lead['segment'] : '—' ); ?></strong></div>
+				<div><span class="rlm-detail-label"><?php esc_html_e( 'Priority Tier', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( ! empty( $lead['priority_tier'] ) ? $lead['priority_tier'] : '—' ); ?></strong></div>
+				<div><span class="rlm-detail-label"><?php esc_html_e( 'ICP Score', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( ( isset( $lead['icp_score'] ) && null !== $lead['icp_score'] && '' !== $lead['icp_score'] ) ? (string) $lead['icp_score'] : '—' ); ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Product', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( $lead['product'] ? $lead['product'] : '—' ); ?></strong></div>
+				<div><span class="rlm-detail-label"><?php esc_html_e( 'Relevant Offer', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( ! empty( $lead['relevant_offer'] ) ? $lead['relevant_offer'] : '—' ); ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Source', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( $lead['source'] ? $lead['source'] : '—' ); ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Assigned To', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( $assigned_user ? $assigned_user->display_name : __( 'Unassigned', 'royal-lead-manager' ) ); ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Last Contact', 'royal-lead-manager' ); ?></span><strong><?php echo esc_html( $lead['last_contact'] ? $lead['last_contact'] : '—' ); ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Next Follow-up', 'royal-lead-manager' ); ?></span><strong id="rlm-detail-followup-val"><?php echo esc_html( $lead['next_followup'] ? $lead['next_followup'] : '—' ); ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Website', 'royal-lead-manager' ); ?></span><strong><?php echo $lead['website'] ? '<a href="' . esc_url( $lead['website'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $lead['website'] ) . '</a>' : '—'; ?></strong></div>
+				<div><span class="rlm-detail-label"><?php esc_html_e( 'Contact Form URL', 'royal-lead-manager' ); ?></span><strong><?php echo ! empty( $lead['contact_form_url'] ) ? '<a href="' . esc_url( $lead['contact_form_url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $lead['contact_form_url'] ) . '</a>' : '—'; ?></strong></div>
 				<div><span class="rlm-detail-label"><?php esc_html_e( 'Facebook', 'royal-lead-manager' ); ?></span><strong><?php echo $lead['facebook'] ? '<a href="' . esc_url( $lead['facebook'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open Page', 'royal-lead-manager' ) . '</a>' : '—'; ?></strong></div>
 			</div>
 
@@ -108,6 +117,20 @@ $wa_label       = isset( $wa_labels[ $lead['whatsapp_status'] ] ) ? $wa_labels[ 
 				</div>
 			<?php endif; ?>
 
+			<?php if ( ! empty( $lead['buying_signal'] ) ) : ?>
+				<div class="rlm-detail-block">
+					<span class="rlm-detail-label"><?php esc_html_e( 'Buying Signal', 'royal-lead-manager' ); ?></span>
+					<p><?php echo nl2br( esc_html( $lead['buying_signal'] ) ); ?></p>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $lead['confirmation_evidence'] ) ) : ?>
+				<div class="rlm-detail-block">
+					<span class="rlm-detail-label"><?php esc_html_e( 'Confirmation Evidence', 'royal-lead-manager' ); ?></span>
+					<p><?php echo nl2br( esc_html( $lead['confirmation_evidence'] ) ); ?></p>
+				</div>
+			<?php endif; ?>
+
 			<?php if ( ! empty( $lead['address'] ) ) : ?>
 				<div class="rlm-detail-block">
 					<span class="rlm-detail-label"><?php esc_html_e( 'Address', 'royal-lead-manager' ); ?></span>
@@ -123,12 +146,19 @@ $wa_label       = isset( $wa_labels[ $lead['whatsapp_status'] ] ) ? $wa_labels[ 
 			<?php endif; ?>
 
 			<div class="rlm-quick-actions-box">
-				<a href="<?php echo esc_url( $wa_url ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-btn rlm-btn-whatsapp rlm-js-wa-prompt" id="rlm-detail-wa-link" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
-					<span class="dashicons dashicons-format-chat"></span> <?php esc_html_e( 'Send WhatsApp', 'royal-lead-manager' ); ?>
-				</a>
-				<a href="tel:<?php echo esc_attr( $lead['phone'] ); ?>" class="rlm-btn rlm-btn-outline">
-					<span class="dashicons dashicons-phone"></span> <?php esc_html_e( 'Call', 'royal-lead-manager' ); ?>
-				</a>
+				<?php if ( $has_phone ) : ?>
+					<a href="<?php echo esc_url( $wa_url ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-btn rlm-btn-whatsapp rlm-js-wa-prompt" id="rlm-detail-wa-link" data-lead-id="<?php echo esc_attr( (string) $lead['id'] ); ?>">
+						<span class="dashicons dashicons-format-chat"></span> <?php esc_html_e( 'Send WhatsApp', 'royal-lead-manager' ); ?>
+					</a>
+					<a href="tel:<?php echo esc_attr( $lead['phone'] ); ?>" class="rlm-btn rlm-btn-outline">
+						<span class="dashicons dashicons-phone"></span> <?php esc_html_e( 'Call', 'royal-lead-manager' ); ?>
+					</a>
+				<?php endif; ?>
+				<?php if ( ! empty( $lead['contact_form_url'] ) ) : ?>
+					<a href="<?php echo esc_url( $lead['contact_form_url'] ); ?>" target="_blank" rel="noopener noreferrer" class="rlm-btn rlm-btn-primary">
+						<span class="dashicons dashicons-external"></span> <?php esc_html_e( 'Open Contact Form', 'royal-lead-manager' ); ?>
+					</a>
+				<?php endif; ?>
 				<?php if ( ! empty( $lead['email'] ) ) : ?>
 					<a href="mailto:<?php echo esc_attr( $lead['email'] ); ?>" class="rlm-btn rlm-btn-outline">
 						<span class="dashicons dashicons-email"></span> <?php esc_html_e( 'Email', 'royal-lead-manager' ); ?>
@@ -199,7 +229,7 @@ $wa_label       = isset( $wa_labels[ $lead['whatsapp_status'] ] ) ? $wa_labels[ 
 			</div>
 		</section>
 
-		<?php if ( ! empty( $wa_templates ) ) : ?>
+		<?php if ( $has_phone && ! empty( $wa_templates ) ) : ?>
 			<section class="rlm-card">
 				<div class="rlm-card-header">
 					<h2><?php esc_html_e( 'WhatsApp Template Message', 'royal-lead-manager' ); ?></h2>

@@ -61,10 +61,19 @@ class RLM_DB {
 			type varchar(64) NOT NULL DEFAULT 'other',
 			area varchar(120) NOT NULL DEFAULT '',
 			address text NULL,
-			phone varchar(32) NOT NULL,
+			phone varchar(32) NOT NULL DEFAULT '',
 			email varchar(191) NOT NULL DEFAULT '',
 			website varchar(255) NOT NULL DEFAULT '',
+			contact_form_url varchar(500) NOT NULL DEFAULT '',
 			facebook varchar(255) NOT NULL DEFAULT '',
+			country varchar(100) NOT NULL DEFAULT '',
+			segment varchar(120) NOT NULL DEFAULT '',
+			priority_tier varchar(64) NOT NULL DEFAULT '',
+			icp_score smallint(5) unsigned NULL DEFAULT NULL,
+			buying_signal text NULL,
+			relevant_offer varchar(255) NOT NULL DEFAULT '',
+			outreach_channel varchar(32) NOT NULL DEFAULT '',
+			confirmation_evidence text NULL,
 			product varchar(120) NOT NULL DEFAULT '',
 			source varchar(120) NOT NULL DEFAULT '',
 			status varchar(64) NOT NULL DEFAULT 'new',
@@ -80,7 +89,11 @@ class RLM_DB {
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id),
-			UNIQUE KEY phone (phone),
+			KEY phone (phone),
+			KEY country (country),
+			KEY segment (segment),
+			KEY priority_tier (priority_tier),
+			KEY outreach_channel (outreach_channel),
 			KEY score (score),
 			KEY email (email),
 			KEY source (source),
@@ -178,11 +191,32 @@ class RLM_DB {
 		) {$charset_collate};";
 
 		dbDelta( $sql_leads );
+		self::migrate_phone_index();
 		dbDelta( $sql_activities );
 		dbDelta( $sql_templates );
 		dbDelta( $sql_campaigns );
 		dbDelta( $sql_queue );
 		dbDelta( $sql_sms_logs );
+	}
+
+	/**
+	 * Convert the legacy UNIQUE KEY on phone into a non-unique KEY so multiple
+	 * phone-less leads (phone = '') can coexist. Uniqueness of non-empty phones
+	 * is enforced at validation time.
+	 */
+	public static function migrate_phone_index() {
+		global $wpdb;
+		$leads = self::table( 'leads' );
+
+		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $leads ) );
+		if ( $exists !== $leads ) {
+			return;
+		}
+
+		$unique_phone = $wpdb->get_row( "SHOW INDEX FROM {$leads} WHERE Key_name = 'phone' AND Non_unique = 0", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! empty( $unique_phone ) ) {
+			$wpdb->query( "ALTER TABLE {$leads} DROP INDEX phone, ADD KEY phone (phone)" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
 	}
 
 	/**

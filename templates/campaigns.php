@@ -108,7 +108,7 @@ $primary_sms_label = ! empty( $active_sms_gws )
 						<?php
 						$payload = json_decode( (string) $q['payload'], true );
 						$dest    = isset( $payload['to'] ) ? $payload['to'] : ( 'email' === $q['channel'] ? $q['lead_email'] : $q['lead_phone'] );
-						$cls     = 'sent' === $q['status'] ? 'rlm-badge-success' : ( 'pending' === $q['status'] ? 'rlm-badge-warning' : 'rlm-badge-danger' );
+						$cls     = 'sent' === $q['status'] ? 'rlm-badge-success' : ( 'pending' === $q['status'] ? 'rlm-badge-warning' : ( 'skipped' === $q['status'] ? 'rlm-badge-neutral' : 'rlm-badge-danger' ) );
 						$note    = '' !== (string) $q['error'] ? $q['error'] : ( isset( $payload['gateway_response'] ) ? $payload['gateway_response'] : '' );
 						?>
 						<tr>

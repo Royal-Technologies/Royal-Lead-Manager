@@ -12,8 +12,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class RLM_Helpers {
 
 	/**
-	 * Normalize a Bangladeshi mobile phone number to 01XXXXXXXXX form.
-	 * Strips spaces, dashes, parentheses, dots, and +880/880/00880 prefix.
+	 * Normalize a phone number.
+	 * - Bangladeshi mobile numbers (+880 / 00880 / 880 / 1XXXXXXXXX / 01XXXXXXXXX) normalize to 01XXXXXXXXX.
+	 * - International E.164 numbers starting with '+' (e.g. +1 415 555 0199) normalize to +<digits>.
 	 *
 	 * @param string $raw Raw phone number.
 	 * @return string Normalized phone string (may be invalid if input is bad).
@@ -32,13 +33,16 @@ class RLM_Helpers {
 		// Strip spaces, dashes, dots, parentheses, slashes.
 		$phone = preg_replace( '/[\s\-\.\(\)\/]+/', '', $phone );
 
-		// Handle international prefix variants.
+		// Handle Bangladeshi international prefix variants first so BD numbers stay 01XXXXXXXXX.
 		if ( 0 === strpos( $phone, '+880' ) ) {
 			$phone = substr( $phone, 4 );
 		} elseif ( 0 === strpos( $phone, '00880' ) ) {
 			$phone = substr( $phone, 5 );
 		} elseif ( 0 === strpos( $phone, '880' ) && strlen( $phone ) >= 13 ) {
 			$phone = substr( $phone, 3 );
+		} elseif ( 0 === strpos( $phone, '+' ) ) {
+			// International E.164 format: keep leading '+' and digits only.
+			return '+' . preg_replace( '/\D+/', '', substr( $phone, 1 ) );
 		}
 
 		// Keep digits only after prefix removal.
@@ -63,17 +67,112 @@ class RLM_Helpers {
 	}
 
 	/**
-	 * Convert a normalized 01XXXXXXXXX phone number to international 8801XXXXXXXXX.
+	 * Validate a normalized international E.164 phone number (+ followed by 7 to 15 digits, non-zero country code).
+	 *
+	 * @param string $normalized Normalized phone number.
+	 * @return bool
+	 */
+	public static function is_valid_e164_phone( $normalized ) {
+		return (bool) preg_match( '/^\+[1-9]\d{6,14}$/', (string) $normalized );
+	}
+
+	/**
+	 * Validate either a Bangladeshi mobile number (01XXXXXXXXX) or an international E.164 number (+...).
+	 *
+	 * @param string $normalized Normalized phone number.
+	 * @return bool
+	 */
+	public static function is_valid_phone( $normalized ) {
+		return self::is_valid_bd_phone( $normalized ) || self::is_valid_e164_phone( $normalized );
+	}
+
+	/**
+	 * Convert a normalized phone number (01XXXXXXXXX or +E.164) to digits-only international form.
 	 *
 	 * @param string $phone Raw or normalized phone number.
 	 * @return string
 	 */
 	public static function phone_to_international( $phone ) {
 		$normalized = self::normalize_phone( $phone );
+		if ( '' === $normalized ) {
+			return '';
+		}
 		if ( self::is_valid_bd_phone( $normalized ) ) {
 			return '88' . $normalized;
 		}
+		if ( self::is_valid_e164_phone( $normalized ) ) {
+			return substr( $normalized, 1 );
+		}
 		return preg_replace( '/\D+/', '', $normalized );
+	}
+
+	/**
+	 * Extract and normalize the domain (host without leading www.) from a website URL.
+	 *
+	 * @param string $url Raw URL or domain string.
+	 * @return string Lowercase normalized domain, or empty string if unparseable.
+	 */
+	public static function normalize_domain( $url ) {
+		$url = trim( (string) $url );
+		if ( '' === $url ) {
+			return '';
+		}
+		if ( ! preg_match( '/^https?:\/\//i', $url ) ) {
+			$url = 'https://' . $url;
+		}
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+		if ( ! is_string( $host ) || '' === $host ) {
+			return '';
+		}
+		$host = strtolower( rtrim( trim( $host ), '.' ) );
+		$host = (string) preg_replace( '/^www\./', '', $host );
+		if ( '' === $host || false === strpos( $host, '.' ) ) {
+			return '';
+		}
+		return $host;
+	}
+
+	/**
+	 * Normalize a URL field (prepends https:// when scheme is omitted, allows http/https only).
+	 *
+	 * @param string $raw Raw URL input.
+	 * @return string
+	 */
+	public static function normalize_url( $raw ) {
+		$raw = trim( (string) $raw );
+		if ( '' === $raw ) {
+			return '';
+		}
+		if ( ! preg_match( '/^https?:\/\//i', $raw ) ) {
+			$raw = 'https://' . $raw;
+		}
+		return esc_url_raw( $raw, array( 'http', 'https' ) );
+	}
+
+	/**
+	 * Return allowed outreach channel slugs and display labels.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_outreach_channels() {
+		return array(
+			'whatsapp' => __( 'WhatsApp', 'royal-lead-manager' ),
+			'sms'      => __( 'SMS', 'royal-lead-manager' ),
+			'email'    => __( 'Email', 'royal-lead-manager' ),
+			'web_form' => __( 'Web Form', 'royal-lead-manager' ),
+			'phone'    => __( 'Phone', 'royal-lead-manager' ),
+		);
+	}
+
+	/**
+	 * Check whether a country value represents Bangladesh (or is empty/unspecified for legacy leads).
+	 *
+	 * @param string $country Country string.
+	 * @return bool
+	 */
+	public static function is_bangladesh_country( $country ) {
+		$norm = strtolower( trim( (string) $country ) );
+		return '' === $norm || in_array( $norm, array( 'bangladesh', 'bd', 'bgd' ), true );
 	}
 
 	/**
@@ -413,8 +512,8 @@ class RLM_Helpers {
 	public static function csv_safe_cell( $value ) {
 		$value = (string) $value;
 		if ( '' !== $value && in_array( $value[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) ) {
-			// Keep leading '+' only for valid phone-like values starting with +880.
-			if ( ! preg_match( '/^\+880\d+$/', $value ) ) {
+			// Keep leading '+' only for valid international E.164 phone-like values.
+			if ( ! preg_match( '/^\+[1-9]\d{6,14}$/', $value ) ) {
 				$value = "'" . $value;
 			}
 		}

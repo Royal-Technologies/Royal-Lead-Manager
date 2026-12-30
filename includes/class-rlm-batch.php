@@ -33,7 +33,7 @@ class RLM_Batch {
 		$count = max( 1, min( 200, $count ) );
 
 		$table  = RLM_DB::table( 'leads' );
-		$where  = array( "status = 'new'", 'opt_out = 0' );
+		$where  = array( "status = 'new'", 'opt_out = 0', RLM_Leads::batch_eligible_sql() );
 		$params = array();
 
 		if ( '' !== trim( (string) $product_filter ) ) {
@@ -61,6 +61,30 @@ class RLM_Batch {
 
 		$sql   = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY {$order_sql} LIMIT %d"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$leads = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		if ( empty( $leads ) ) {
+			return array();
+		}
+
+		// Secondary safety guard: strictly keep Bangladeshi mobile leads that are not web_form or non-BD country.
+		$leads = array_values(
+			array_filter(
+				$leads,
+				function ( $row ) {
+					$normalized = RLM_Helpers::normalize_phone( isset( $row['phone'] ) ? $row['phone'] : '' );
+					if ( ! RLM_Helpers::is_valid_bd_phone( $normalized ) ) {
+						return false;
+					}
+					if ( isset( $row['outreach_channel'] ) && 'web_form' === $row['outreach_channel'] ) {
+						return false;
+					}
+					if ( ! RLM_Helpers::is_bangladesh_country( isset( $row['country'] ) ? $row['country'] : '' ) ) {
+						return false;
+					}
+					return true;
+				}
+			)
+		);
 
 		if ( empty( $leads ) ) {
 			return array();
@@ -131,6 +155,81 @@ class RLM_Batch {
 	}
 
 	/**
+	 * Report new, opted-in leads excluded from daily batch picking (no phone, international phone,
+	 * web_form channel, or non-Bangladesh country) so API responses can explain skipped items.
+	 *
+	 * @param string $product_filter Optional single product filter.
+	 * @param int    $limit          Max items returned in detail array.
+	 * @return array{total:int,items:array[]}
+	 */
+	public static function get_excluded_candidates( $product_filter = '', $limit = 200 ) {
+		global $wpdb;
+
+		$table  = RLM_DB::table( 'leads' );
+		$where  = array( "status = 'new'", 'opt_out = 0', RLM_Leads::intl_webform_sql() );
+		$params = array();
+
+		if ( '' !== trim( (string) $product_filter ) ) {
+			$where[]  = 'product = %s';
+			$params[] = sanitize_text_field( $product_filter );
+		}
+
+		$where_sql = implode( ' AND ', $where );
+		$count_sql = "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$total     = empty( $params )
+			? (int) $wpdb->get_var( $count_sql ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			: (int) $wpdb->get_var( $wpdb->prepare( $count_sql, $params ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		if ( 0 === $total || $limit <= 0 ) {
+			return array(
+				'total' => $total,
+				'items' => array(),
+			);
+		}
+
+		$list_params = array_merge( $params, array( absint( $limit ) ) );
+		$sql         = "SELECT id, name, phone, country, outreach_channel FROM {$table} WHERE {$where_sql} ORDER BY id ASC LIMIT %d"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows        = $wpdb->get_results( $wpdb->prepare( $sql, $list_params ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		$items = array();
+		foreach ( (array) $rows as $row ) {
+			$raw_phone = isset( $row['phone'] ) ? trim( (string) $row['phone'] ) : '';
+			$channel   = isset( $row['outreach_channel'] ) ? (string) $row['outreach_channel'] : '';
+			$country   = isset( $row['country'] ) ? (string) $row['country'] : '';
+
+			if ( '' === $raw_phone ) {
+				$reason_code = 'no_phone';
+				$reason_text = __( 'Lead has no phone number.', 'royal-lead-manager' );
+			} elseif ( 'web_form' === $channel ) {
+				$reason_code = 'web_form_channel';
+				$reason_text = __( 'Web-form leads are excluded from daily WhatsApp batches.', 'royal-lead-manager' );
+			} elseif ( ! RLM_Helpers::is_bangladesh_country( $country ) ) {
+				$reason_code = 'non_bd_country';
+				$reason_text = __( 'International leads are excluded from daily WhatsApp batches.', 'royal-lead-manager' );
+			} else {
+				$reason_code = 'international_phone';
+				$reason_text = __( 'Non-Bangladeshi phone numbers are excluded from daily WhatsApp batches.', 'royal-lead-manager' );
+			}
+
+			$items[] = array(
+				'lead_id'          => (int) $row['id'],
+				'name'             => (string) $row['name'],
+				'phone'            => '' !== $raw_phone ? $raw_phone : null,
+				'country'          => $country,
+				'outreach_channel' => $channel,
+				'status'           => 'skipped',
+				'error'            => $reason_code,
+				'reason'           => $reason_text,
+			);
+		}
+
+		return array(
+			'total' => $total,
+			'items' => $items,
+		);
+	}
+
+	/**
 	 * Load the currently persisted batch for Today's Batch screen.
 	 * Does not automatically consume new leads unless explicitly requested.
 	 *
@@ -152,12 +251,13 @@ class RLM_Batch {
 				continue;
 			}
 			$msg        = isset( $entry['message'] ) ? (string) $entry['message'] : '';
+			$lead_phone = isset( $lead['phone'] ) ? trim( (string) $lead['phone'] ) : '';
 			$hydrated[] = array(
 				'lead'          => $lead,
 				'template_id'   => isset( $entry['template_id'] ) ? absint( $entry['template_id'] ) : 0,
 				'template_name' => isset( $entry['template_name'] ) ? (string) $entry['template_name'] : '',
 				'message'       => $msg,
-				'whatsapp_url'  => RLM_Helpers::build_whatsapp_url( $lead['phone'], $msg ),
+				'whatsapp_url'  => '' !== $lead_phone ? RLM_Helpers::build_whatsapp_url( $lead_phone, $msg ) : '',
 				'batch_action'  => isset( $entry['action'] ) ? (string) $entry['action'] : 'pending',
 			);
 		}
@@ -192,6 +292,10 @@ class RLM_Batch {
 
 		$action = sanitize_key( $action );
 		$today  = RLM_Helpers::today();
+
+		if ( in_array( $action, array( 'sent', 'replied' ), true ) && '' === trim( (string) $lead['phone'] ) ) {
+			return new WP_Error( 'no_phone', __( 'Skipped: lead has no phone number for WhatsApp outreach.', 'royal-lead-manager' ) );
+		}
 
 		switch ( $action ) {
 			case 'sent':

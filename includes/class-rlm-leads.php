@@ -56,6 +56,47 @@ class RLM_Leads {
 	}
 
 	/**
+	 * Fetch a lead by normalized website domain (strips scheme, path, query, and leading www.).
+	 *
+	 * @param string $website    Raw website URL or domain.
+	 * @param int    $exclude_id Optional lead ID to exclude.
+	 * @return array|null
+	 */
+	public static function find_by_website_domain( $website, $exclude_id = 0 ) {
+		global $wpdb;
+		$target_domain = RLM_Helpers::normalize_domain( $website );
+		if ( '' === $target_domain ) {
+			return null;
+		}
+		$table = RLM_DB::table( 'leads' );
+		$like  = '%' . $wpdb->esc_like( $target_domain ) . '%';
+		if ( $exclude_id > 0 ) {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM {$table} WHERE website != '' AND LOWER(website) LIKE %s AND id != %d ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$like,
+					absint( $exclude_id )
+				),
+				ARRAY_A
+			);
+		} else {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM {$table} WHERE website != '' AND LOWER(website) LIKE %s ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$like
+				),
+				ARRAY_A
+			);
+		}
+		foreach ( (array) $rows as $row ) {
+			if ( RLM_Helpers::normalize_domain( $row['website'] ) === $target_domain ) {
+				return $row;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Sanitize and validate lead input fields.
 	 *
 	 * @param array $input      Raw lead data.
@@ -64,8 +105,9 @@ class RLM_Leads {
 	 * @return array|WP_Error Sanitized array ready for DB or WP_Error.
 	 */
 	public static function sanitize_and_validate( $input, $is_update = false, $exclude_id = 0 ) {
-		$errors = array();
-		$data   = array();
+		$errors        = array();
+		$data          = array();
+		$existing_lead = ( $is_update && $exclude_id > 0 ) ? self::get( $exclude_id ) : null;
 
 		if ( ! $is_update || array_key_exists( 'name', $input ) ) {
 			$name = isset( $input['name'] ) ? sanitize_text_field( $input['name'] ) : '';
@@ -76,25 +118,27 @@ class RLM_Leads {
 		}
 
 		if ( ! $is_update || array_key_exists( 'phone', $input ) ) {
-			$raw_phone  = isset( $input['phone'] ) ? (string) $input['phone'] : '';
+			$raw_phone  = isset( $input['phone'] ) && null !== $input['phone'] ? (string) $input['phone'] : '';
 			$normalized = RLM_Helpers::normalize_phone( $raw_phone );
-			if ( ! RLM_Helpers::is_valid_bd_phone( $normalized ) ) {
-				$errors['phone'] = __( 'Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).', 'royal-lead-manager' );
-			} else {
-				$existing = self::find_by_phone( $normalized, $exclude_id );
-				if ( $existing ) {
-					$errors['phone'] = sprintf(
-						/* translators: %s: existing lead name */
-						__( 'Duplicate phone number: already belongs to "%s".', 'royal-lead-manager' ),
-						$existing['name']
-					);
+			if ( '' !== $normalized ) {
+				if ( ! RLM_Helpers::is_valid_phone( $normalized ) ) {
+					$errors['phone'] = __( 'Please enter a valid Bangladeshi mobile number (01XXXXXXXXX) or international number in E.164 format (+countrycode, 7-15 digits).', 'royal-lead-manager' );
+				} else {
+					$existing = self::find_by_phone( $normalized, $exclude_id );
+					if ( $existing ) {
+						$errors['phone'] = sprintf(
+							/* translators: %s: existing lead name */
+							__( 'Duplicate phone number: already belongs to "%s".', 'royal-lead-manager' ),
+							$existing['name']
+						);
+					}
 				}
 			}
 			$data['phone'] = $normalized;
 		}
 
 		if ( ! $is_update || array_key_exists( 'email', $input ) ) {
-			$raw_email = isset( $input['email'] ) ? trim( (string) $input['email'] ) : '';
+			$raw_email = isset( $input['email'] ) && null !== $input['email'] ? trim( (string) $input['email'] ) : '';
 			if ( '' !== $raw_email ) {
 				$email = sanitize_email( $raw_email );
 				if ( ! is_email( $email ) ) {
@@ -133,28 +177,74 @@ class RLM_Leads {
 			$data['whatsapp_status'] = $wa;
 		}
 
-		$text_fields = array( 'area', 'product', 'source' );
-		foreach ( $text_fields as $field ) {
-			if ( ! $is_update || array_key_exists( $field, $input ) ) {
-				$data[ $field ] = isset( $input[ $field ] ) ? sanitize_text_field( $input[ $field ] ) : '';
+		$allowed_channels = array_keys( RLM_Helpers::get_outreach_channels() );
+		if ( ! $is_update || array_key_exists( 'outreach_channel', $input ) ) {
+			$raw_channel = isset( $input['outreach_channel'] ) && null !== $input['outreach_channel'] ? trim( (string) $input['outreach_channel'] ) : '';
+			if ( '' === $raw_channel ) {
+				$data['outreach_channel'] = '';
+			} else {
+				$channel = sanitize_key( $raw_channel );
+				if ( ! in_array( $channel, $allowed_channels, true ) ) {
+					$errors['outreach_channel'] = __( 'Invalid outreach_channel. Allowed values: whatsapp, sms, email, web_form, phone.', 'royal-lead-manager' );
+				}
+				$data['outreach_channel'] = $channel;
 			}
 		}
 
-		if ( ! $is_update || array_key_exists( 'address', $input ) ) {
-			$data['address'] = isset( $input['address'] ) ? sanitize_textarea_field( $input['address'] ) : '';
+		$text_fields = array( 'area', 'product', 'source', 'country', 'segment', 'priority_tier', 'relevant_offer' );
+		foreach ( $text_fields as $field ) {
+			if ( ! $is_update || array_key_exists( $field, $input ) ) {
+				$data[ $field ] = isset( $input[ $field ] ) && null !== $input[ $field ] ? sanitize_text_field( (string) $input[ $field ] ) : '';
+			}
 		}
 
-		if ( ! $is_update || array_key_exists( 'notes', $input ) ) {
-			$data['notes'] = isset( $input['notes'] ) ? sanitize_textarea_field( $input['notes'] ) : '';
+		if ( ! $is_update || array_key_exists( 'icp_score', $input ) ) {
+			$raw_icp = isset( $input['icp_score'] ) ? $input['icp_score'] : null;
+			if ( null === $raw_icp || '' === trim( (string) $raw_icp ) ) {
+				$data['icp_score'] = null;
+			} elseif ( is_bool( $raw_icp ) || ! is_numeric( $raw_icp ) || (float) $raw_icp < 0 || (float) $raw_icp > 65535 ) {
+				$errors['icp_score'] = __( 'ICP score must be a number between 0 and 65535.', 'royal-lead-manager' );
+			} else {
+				$data['icp_score'] = (int) round( (float) $raw_icp );
+			}
 		}
 
-		foreach ( array( 'website', 'facebook' ) as $url_field ) {
+		foreach ( array( 'address', 'notes', 'buying_signal', 'confirmation_evidence' ) as $ta_field ) {
+			if ( ! $is_update || array_key_exists( $ta_field, $input ) ) {
+				$data[ $ta_field ] = isset( $input[ $ta_field ] ) && null !== $input[ $ta_field ] ? sanitize_textarea_field( (string) $input[ $ta_field ] ) : '';
+			}
+		}
+
+		foreach ( array( 'website', 'facebook', 'contact_form_url' ) as $url_field ) {
 			if ( ! $is_update || array_key_exists( $url_field, $input ) ) {
-				$raw_url = isset( $input[ $url_field ] ) ? trim( (string) $input[ $url_field ] ) : '';
-				if ( '' !== $raw_url && ! preg_match( '/^https?:\/\//i', $raw_url ) ) {
-					$raw_url = 'https://' . $raw_url;
+				$raw_url            = isset( $input[ $url_field ] ) && null !== $input[ $url_field ] ? (string) $input[ $url_field ] : '';
+				$data[ $url_field ] = RLM_Helpers::normalize_url( $raw_url );
+			}
+		}
+
+		// Require at least website or email when phone is empty, and deduplicate phone-less leads by website domain.
+		$effective_phone   = array_key_exists( 'phone', $data ) ? $data['phone'] : ( $existing_lead ? (string) $existing_lead['phone'] : '' );
+		$effective_email   = array_key_exists( 'email', $data ) ? $data['email'] : ( $existing_lead ? (string) $existing_lead['email'] : '' );
+		$effective_website = array_key_exists( 'website', $data ) ? $data['website'] : ( $existing_lead ? (string) $existing_lead['website'] : '' );
+
+		if ( '' === $effective_phone && ! isset( $errors['phone'] ) ) {
+			if ( '' === $effective_website && '' === $effective_email ) {
+				$errors['contact'] = __( 'Please provide a phone number, website, or email address.', 'royal-lead-manager' );
+			} elseif ( '' !== $effective_website && ( ! $is_update || array_key_exists( 'phone', $input ) || array_key_exists( 'website', $input ) ) ) {
+				$domain = RLM_Helpers::normalize_domain( $effective_website );
+				if ( '' === $domain && '' === $effective_email ) {
+					$errors['website'] = __( 'Please enter a valid website URL or an email address.', 'royal-lead-manager' );
+				} elseif ( '' !== $domain ) {
+					$existing_domain = self::find_by_website_domain( $effective_website, $exclude_id );
+					if ( $existing_domain ) {
+						$errors['website'] = sprintf(
+							/* translators: 1: normalized domain, 2: existing lead name */
+							__( 'Duplicate website domain (%1$s): already belongs to "%2$s".', 'royal-lead-manager' ),
+							$domain,
+							$existing_domain['name']
+						);
+					}
 				}
-				$data[ $url_field ] = '' === $raw_url ? '' : esc_url_raw( $raw_url );
 			}
 		}
 
@@ -188,7 +278,13 @@ class RLM_Leads {
 		}
 
 		if ( ! empty( $errors ) ) {
-			$code = isset( $errors['phone'] ) && false !== strpos( $errors['phone'], 'Duplicate' ) ? 'duplicate_phone' : 'validation_error';
+			if ( isset( $errors['phone'] ) && false !== strpos( $errors['phone'], 'Duplicate' ) ) {
+				$code = 'duplicate_phone';
+			} elseif ( isset( $errors['website'] ) && false !== strpos( $errors['website'], 'Duplicate' ) ) {
+				$code = 'duplicate_website';
+			} else {
+				$code = 'validation_error';
+			}
 			return new WP_Error( $code, reset( $errors ), array( 'errors' => $errors ) );
 		}
 
@@ -439,7 +535,7 @@ class RLM_Leads {
 	 * @return string[]
 	 */
 	private static function get_column_formats( $data ) {
-		$int_cols = array( 'opt_out', 'assigned_to', 'score' );
+		$int_cols = array( 'opt_out', 'assigned_to', 'score', 'icp_score' );
 		$formats  = array();
 		foreach ( $data as $key => $val ) {
 			if ( in_array( $key, $int_cols, true ) ) {
@@ -452,6 +548,25 @@ class RLM_Leads {
 	}
 
 	/**
+	 * SQL predicate restricting leads to daily WhatsApp batch eligibility:
+	 * valid Bangladeshi mobile number, not web_form channel, and empty/Bangladesh country.
+	 *
+	 * @return string
+	 */
+	public static function batch_eligible_sql() {
+		return "phone REGEXP '^01[3-9][0-9]{8}$' AND outreach_channel != 'web_form' AND (country = '' OR LOWER(TRIM(country)) IN ('bangladesh', 'bd', 'bgd'))";
+	}
+
+	/**
+	 * SQL predicate identifying international or web-form leads routed to the separate follow-up list.
+	 *
+	 * @return string
+	 */
+	public static function intl_webform_sql() {
+		return "(outreach_channel = 'web_form' OR phone = '' OR phone NOT REGEXP '^01[3-9][0-9]{8}$' OR (country != '' AND LOWER(TRIM(country)) NOT IN ('bangladesh', 'bd', 'bgd')))";
+	}
+
+	/**
 	 * Query leads with filters, search, sorting, and pagination.
 	 *
 	 * @param array $args Query arguments.
@@ -461,28 +576,34 @@ class RLM_Leads {
 		global $wpdb;
 
 		$defaults = array(
-			'search'          => '',
-			'type'            => '',
-			'product'         => '',
-			'status'          => '',
-			'whatsapp_status' => '',
-			'area'            => '',
-			'opt_out'         => '',
-			'exclude_opt_out' => false,
-			'exclude_blocked' => false,
-			'require_email'   => false,
-			'assigned_to'     => 0,
-			'tag'             => '',
-			'min_score'       => '',
-			'source'          => '',
-			'created_from'    => '',
-			'created_to'      => '',
-			'followup_filter' => '',
-			'orderby'         => 'created_at',
-			'order'           => 'DESC',
-			'page'            => 1,
-			'per_page'        => 25,
-			'no_limit'        => false,
+			'search'           => '',
+			'type'             => '',
+			'product'          => '',
+			'status'           => '',
+			'whatsapp_status'  => '',
+			'area'             => '',
+			'country'          => '',
+			'segment'          => '',
+			'priority_tier'    => '',
+			'outreach_channel' => '',
+			'has_phone'        => '',
+			'batch_eligible'   => false,
+			'opt_out'          => '',
+			'exclude_opt_out'  => false,
+			'exclude_blocked'  => false,
+			'require_email'    => false,
+			'assigned_to'      => 0,
+			'tag'              => '',
+			'min_score'        => '',
+			'source'           => '',
+			'created_from'     => '',
+			'created_to'       => '',
+			'followup_filter'  => '',
+			'orderby'          => 'created_at',
+			'order'            => 'DESC',
+			'page'             => 1,
+			'per_page'         => 25,
+			'no_limit'         => false,
 		);
 		$args     = wp_parse_args( $args, $defaults );
 
@@ -491,13 +612,10 @@ class RLM_Leads {
 
 		if ( '' !== trim( (string) $args['search'] ) ) {
 			$like     = '%' . $wpdb->esc_like( trim( (string) $args['search'] ) ) . '%';
-			$where[]  = '(name LIKE %s OR phone LIKE %s OR email LIKE %s OR area LIKE %s OR product LIKE %s OR notes LIKE %s)';
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
+			$where[]  = '(name LIKE %s OR phone LIKE %s OR email LIKE %s OR website LIKE %s OR contact_form_url LIKE %s OR country LIKE %s OR segment LIKE %s OR area LIKE %s OR product LIKE %s OR relevant_offer LIKE %s OR buying_signal LIKE %s OR notes LIKE %s)';
+			for ( $i = 0; $i < 12; $i++ ) {
+				$params[] = $like;
+			}
 		}
 
 		if ( '' !== $args['type'] ) {
@@ -523,6 +641,39 @@ class RLM_Leads {
 		if ( '' !== $args['area'] ) {
 			$where[]  = 'area = %s';
 			$params[] = sanitize_text_field( $args['area'] );
+		}
+
+		if ( '' !== trim( (string) $args['country'] ) ) {
+			$where[]  = 'LOWER(TRIM(country)) = LOWER(TRIM(%s))';
+			$params[] = sanitize_text_field( (string) $args['country'] );
+		}
+
+		if ( '' !== trim( (string) $args['segment'] ) ) {
+			$where[]  = 'segment = %s';
+			$params[] = sanitize_text_field( (string) $args['segment'] );
+		}
+
+		if ( '' !== trim( (string) $args['priority_tier'] ) ) {
+			$where[]  = 'priority_tier = %s';
+			$params[] = sanitize_text_field( (string) $args['priority_tier'] );
+		}
+
+		if ( '' !== trim( (string) $args['outreach_channel'] ) ) {
+			$where[]  = 'outreach_channel = %s';
+			$params[] = sanitize_key( (string) $args['outreach_channel'] );
+		}
+
+		if ( '' !== $args['has_phone'] && null !== $args['has_phone'] ) {
+			$hp = strtolower( trim( (string) $args['has_phone'] ) );
+			if ( in_array( $hp, array( '1', 'true', 'yes' ), true ) ) {
+				$where[] = "phone != ''";
+			} elseif ( in_array( $hp, array( '0', 'false', 'no' ), true ) ) {
+				$where[] = "phone = ''";
+			}
+		}
+
+		if ( ! empty( $args['batch_eligible'] ) ) {
+			$where[] = self::batch_eligible_sql();
 		}
 
 		if ( '' !== $args['opt_out'] && null !== $args['opt_out'] ) {
@@ -591,28 +742,38 @@ class RLM_Leads {
 			$params[] = $today;
 		} elseif ( 'all_scheduled' === $args['followup_filter'] ) {
 			$where[] = "next_followup IS NOT NULL AND status NOT IN ('client', 'excluded', 'opted_out')";
+		} elseif ( 'intl_webform' === $args['followup_filter'] ) {
+			$where[] = self::intl_webform_sql() . " AND status NOT IN ('client', 'excluded', 'opted_out')";
 		}
 
 		$where_sql = implode( ' AND ', $where );
 		$table     = RLM_DB::table( 'leads' );
 
 		$allowed_orderby = array(
-			'id'            => 'id',
-			'name'          => 'name',
-			'type'          => 'type',
-			'area'          => 'area',
-			'phone'         => 'phone',
-			'product'       => 'product',
-			'status'        => 'status',
-			'last_contact'  => 'last_contact',
-			'next_followup' => 'next_followup',
-			'score'         => 'score',
-			'source'        => 'source',
-			'created_at'    => 'created_at',
-			'updated_at'    => 'updated_at',
+			'id'               => 'id',
+			'name'             => 'name',
+			'type'             => 'type',
+			'area'             => 'area',
+			'country'          => 'country',
+			'segment'          => 'segment',
+			'priority_tier'    => 'priority_tier',
+			'icp_score'        => 'icp_score',
+			'outreach_channel' => 'outreach_channel',
+			'phone'            => 'phone',
+			'product'          => 'product',
+			'status'           => 'status',
+			'last_contact'     => 'last_contact',
+			'next_followup'    => 'next_followup',
+			'score'            => 'score',
+			'source'           => 'source',
+			'created_at'       => 'created_at',
+			'updated_at'       => 'updated_at',
 		);
 		$orderby_col     = isset( $allowed_orderby[ $args['orderby'] ] ) ? $allowed_orderby[ $args['orderby'] ] : 'created_at';
 		$order_dir       = 'ASC' === strtoupper( $args['order'] ) ? 'ASC' : 'DESC';
+		$order_clause    = ( 'next_followup' === $orderby_col && 'ASC' === $order_dir )
+			? 'CASE WHEN next_followup IS NULL THEN 1 ELSE 0 END ASC, next_followup ASC'
+			: "{$orderby_col} {$order_dir}";
 
 		$count_sql = "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$total     = empty( $params )
@@ -623,7 +784,7 @@ class RLM_Leads {
 		$per_page = max( 1, min( 500, absint( $args['per_page'] ) ) );
 
 		if ( ! empty( $args['no_limit'] ) ) {
-			$sql = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY {$orderby_col} {$order_dir}, id DESC"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$sql = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY {$order_clause}, id DESC"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$rows = empty( $params )
 				? $wpdb->get_results( $sql, ARRAY_A ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 				: $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
@@ -631,7 +792,7 @@ class RLM_Leads {
 		} else {
 			$offset       = ( $page - 1 ) * $per_page;
 			$query_params = array_merge( $params, array( $per_page, $offset ) );
-			$sql          = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY {$orderby_col} {$order_dir}, id DESC LIMIT %d OFFSET %d"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$sql          = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY {$order_clause}, id DESC LIMIT %d OFFSET %d"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$rows         = $wpdb->get_results( $wpdb->prepare( $sql, $query_params ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			$total_pages  = $total > 0 ? (int) ceil( $total / $per_page ) : 1;
 		}
@@ -646,14 +807,14 @@ class RLM_Leads {
 	}
 
 	/**
-	 * Return distinct values of a safe column (area, product, source) for filter dropdowns.
+	 * Return distinct values of a safe column for filter dropdowns.
 	 *
 	 * @param string $column Column name.
 	 * @return string[]
 	 */
 	public static function distinct_values( $column ) {
 		global $wpdb;
-		$allowed = array( 'area', 'product', 'source', 'type', 'status' );
+		$allowed = array( 'area', 'product', 'source', 'type', 'status', 'country', 'segment', 'priority_tier', 'outreach_channel' );
 		if ( ! in_array( $column, $allowed, true ) ) {
 			return array();
 		}
@@ -864,7 +1025,16 @@ class RLM_Leads {
 			'phone',
 			'email',
 			'website',
+			'contact_form_url',
 			'facebook',
+			'country',
+			'segment',
+			'priority_tier',
+			'icp_score',
+			'buying_signal',
+			'relevant_offer',
+			'outreach_channel',
+			'confirmation_evidence',
 			'product',
 			'source',
 			'status',
@@ -1002,23 +1172,37 @@ class RLM_Leads {
 				$lead_data[ $field ] = isset( $row[ $idx ] ) ? trim( (string) $row[ $idx ] ) : '';
 			}
 
-			foreach ( array( 'source', 'product', 'type', 'status' ) as $def_key ) {
+			foreach ( array( 'source', 'product', 'type', 'status', 'country', 'outreach_channel', 'segment', 'priority_tier' ) as $def_key ) {
 				if ( ( ! isset( $lead_data[ $def_key ] ) || '' === $lead_data[ $def_key ] ) && ! empty( $defaults[ $def_key ] ) ) {
 					$lead_data[ $def_key ] = sanitize_text_field( $defaults[ $def_key ] );
 				}
 			}
 
-			$raw_phone  = isset( $lead_data['phone'] ) ? $lead_data['phone'] : '';
-			$normalized = RLM_Helpers::normalize_phone( $raw_phone );
+			$raw_phone   = isset( $lead_data['phone'] ) ? $lead_data['phone'] : '';
+			$normalized  = RLM_Helpers::normalize_phone( $raw_phone );
+			$raw_website = isset( $lead_data['website'] ) ? trim( (string) $lead_data['website'] ) : '';
+			$raw_email   = isset( $lead_data['email'] ) ? trim( (string) $lead_data['email'] ) : '';
 
-			if ( ! RLM_Helpers::is_valid_bd_phone( $normalized ) ) {
+			if ( '' !== $normalized && ! RLM_Helpers::is_valid_phone( $normalized ) ) {
 				$report['failed']++;
 				if ( count( $report['errors'] ) < 50 ) {
 					$report['errors'][] = sprintf(
 						/* translators: 1: row number, 2: invalid phone */
-						__( 'Row %1$d: invalid BD phone "%2$s".', 'royal-lead-manager' ),
+						__( 'Row %1$d: invalid phone "%2$s".', 'royal-lead-manager' ),
 						$row_num,
 						$raw_phone
+					);
+				}
+				continue;
+			}
+
+			if ( '' === $normalized && '' === $raw_website && '' === $raw_email ) {
+				$report['failed']++;
+				if ( count( $report['errors'] ) < 50 ) {
+					$report['errors'][] = sprintf(
+						/* translators: %d: row number */
+						__( 'Row %d: missing phone, website, or email.', 'royal-lead-manager' ),
+						$row_num
 					);
 				}
 				continue;
@@ -1037,7 +1221,9 @@ class RLM_Leads {
 			}
 
 			$lead_data['phone'] = $normalized;
-			$existing           = self::find_by_phone( $normalized );
+			$existing           = '' !== $normalized
+				? self::find_by_phone( $normalized )
+				: ( '' !== $raw_website ? self::find_by_website_domain( $raw_website ) : null );
 
 			if ( $existing ) {
 				if ( 'skip' === $duplicate_mode ) {
@@ -1052,7 +1238,7 @@ class RLM_Leads {
 				$existing_status  = isset( $existing['status'] ) ? (string) $existing['status'] : '';
 
 				foreach ( $lead_data as $k => $v ) {
-					if ( 'phone' === $k ) {
+					if ( 'phone' === $k || ( '' === $normalized && 'website' === $k ) ) {
 						continue;
 					}
 					if ( 'opt_out' === $k && $existing_opt_out && empty( $v ) ) {
@@ -1196,6 +1382,18 @@ class RLM_Leads {
 			$by_product[ $r['product'] ] = (int) $r['cnt'];
 		}
 
+		$country_rows = $wpdb->get_results( "SELECT IF(TRIM(country) = '', 'Unspecified', TRIM(country)) AS country_lbl, COUNT(*) AS cnt FROM {$leads} GROUP BY country_lbl ORDER BY cnt DESC LIMIT 15", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$by_country   = array();
+		foreach ( (array) $country_rows as $r ) {
+			$by_country[ $r['country_lbl'] ] = (int) $r['cnt'];
+		}
+
+		$channel_rows        = $wpdb->get_results( "SELECT IF(TRIM(outreach_channel) = '', 'unspecified', LOWER(TRIM(outreach_channel))) AS ch_lbl, COUNT(*) AS cnt FROM {$leads} GROUP BY ch_lbl ORDER BY cnt DESC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$by_outreach_channel = array();
+		foreach ( (array) $channel_rows as $r ) {
+			$by_outreach_channel[ $r['ch_lbl'] ] = (int) $r['cnt'];
+		}
+
 		$source_rows = $wpdb->get_results(
 			"SELECT IF(source = '', 'Unspecified', source) AS src,
 			        COUNT(*) AS total_cnt,
@@ -1285,6 +1483,8 @@ class RLM_Leads {
 			'by_status'           => $by_status,
 			'by_type'             => $by_type,
 			'by_product'          => $by_product,
+			'by_country'          => $by_country,
+			'by_outreach_channel' => $by_outreach_channel,
 			'by_source'           => $by_source,
 			'activity_30d'        => $activity_30d,
 		);

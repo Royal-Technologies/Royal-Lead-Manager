@@ -353,17 +353,23 @@ class RLM_API {
 	 */
 	public static function get_leads( WP_REST_Request $request ) {
 		$args = array(
-			'search'          => (string) $request->get_param( 'search' ),
-			'type'            => (string) $request->get_param( 'type' ),
-			'product'         => (string) $request->get_param( 'product' ),
-			'status'          => (string) $request->get_param( 'status' ),
-			'whatsapp_status' => (string) $request->get_param( 'whatsapp_status' ),
-			'area'            => (string) $request->get_param( 'area' ),
-			'opt_out'         => null !== $request->get_param( 'opt_out' ) ? $request->get_param( 'opt_out' ) : '',
-			'orderby'         => $request->get_param( 'orderby' ) ? (string) $request->get_param( 'orderby' ) : 'created_at',
-			'order'           => $request->get_param( 'order' ) ? (string) $request->get_param( 'order' ) : 'DESC',
-			'page'            => $request->get_param( 'page' ) ? absint( $request->get_param( 'page' ) ) : 1,
-			'per_page'        => $request->get_param( 'per_page' ) ? absint( $request->get_param( 'per_page' ) ) : 25,
+			'search'           => (string) $request->get_param( 'search' ),
+			'type'             => (string) $request->get_param( 'type' ),
+			'product'          => (string) $request->get_param( 'product' ),
+			'status'           => (string) $request->get_param( 'status' ),
+			'whatsapp_status'  => (string) $request->get_param( 'whatsapp_status' ),
+			'area'             => (string) $request->get_param( 'area' ),
+			'country'          => (string) $request->get_param( 'country' ),
+			'segment'          => (string) $request->get_param( 'segment' ),
+			'priority_tier'    => (string) $request->get_param( 'priority_tier' ),
+			'outreach_channel' => (string) $request->get_param( 'outreach_channel' ),
+			'has_phone'        => null !== $request->get_param( 'has_phone' ) ? (string) $request->get_param( 'has_phone' ) : '',
+			'followup_filter'  => (string) $request->get_param( 'followup_filter' ),
+			'opt_out'          => null !== $request->get_param( 'opt_out' ) ? $request->get_param( 'opt_out' ) : '',
+			'orderby'          => $request->get_param( 'orderby' ) ? (string) $request->get_param( 'orderby' ) : 'created_at',
+			'order'            => $request->get_param( 'order' ) ? (string) $request->get_param( 'order' ) : 'DESC',
+			'page'             => $request->get_param( 'page' ) ? absint( $request->get_param( 'page' ) ) : 1,
+			'per_page'         => $request->get_param( 'per_page' ) ? absint( $request->get_param( 'per_page' ) ) : 25,
 		);
 
 		$result = RLM_Leads::query( $args );
@@ -402,7 +408,7 @@ class RLM_API {
 
 		$id = RLM_Leads::create( $params );
 		if ( is_wp_error( $id ) ) {
-			$status = 'duplicate_phone' === $id->get_error_code() ? 409 : 422;
+			$status = in_array( $id->get_error_code(), array( 'duplicate_phone', 'duplicate_website' ), true ) ? 409 : 422;
 			return new WP_Error(
 				$id->get_error_code(),
 				$id->get_error_message(),
@@ -462,7 +468,7 @@ class RLM_API {
 		$res = RLM_Leads::update( $id, $params );
 		if ( is_wp_error( $res ) ) {
 			$code   = $res->get_error_code();
-			$status = 'not_found' === $code ? 404 : ( 'duplicate_phone' === $code ? 409 : 422 );
+			$status = 'not_found' === $code ? 404 : ( in_array( $code, array( 'duplicate_phone', 'duplicate_website' ), true ) ? 409 : 422 );
 			return new WP_Error(
 				$code,
 				$res->get_error_message(),
@@ -540,13 +546,16 @@ class RLM_API {
 		$count   = $request->get_param( 'count' ) ? absint( $request->get_param( 'count' ) ) : (int) RLM_Settings::get( 'default_batch_size', 20 );
 		$product = $request->get_param( 'product' ) ? sanitize_text_field( (string) $request->get_param( 'product' ) ) : '';
 
-		$items = RLM_Batch::generate_batch( $count, $product, false );
+		$items    = RLM_Batch::generate_batch( $count, $product, false );
+		$excluded = RLM_Batch::get_excluded_candidates( $product, 200 );
 
 		return new WP_REST_Response(
 			array(
-				'data' => $items,
-				'meta' => array(
-					'count' => count( $items ),
+				'data'    => $items,
+				'skipped' => $excluded['items'],
+				'meta'    => array(
+					'count'   => count( $items ),
+					'skipped' => (int) $excluded['total'],
 				),
 			),
 			200
@@ -803,13 +812,29 @@ class RLM_API {
 			$raw_phone  = isset( $lead['phone'] ) ? (string) $lead['phone'] : '';
 			$normalized = RLM_Helpers::normalize_phone( $raw_phone );
 
+			if ( '' === trim( $raw_phone ) || '' === $normalized ) {
+				$recipient_count++;
+				$skipped_results[] = array(
+					'phone'   => null,
+					'lead_id' => $lead_id,
+					'status'  => 'skipped',
+					'error'   => 'no_phone',
+					'reason'  => __( 'Lead has no phone number.', 'royal-lead-manager' ),
+				);
+				continue;
+			}
+
 			if ( ! RLM_Helpers::is_valid_bd_phone( $normalized ) ) {
 				$recipient_count++;
+				$is_intl           = RLM_Helpers::is_valid_e164_phone( $normalized );
 				$skipped_results[] = array(
 					'phone'   => sanitize_text_field( $raw_phone ),
 					'lead_id' => $lead_id,
 					'status'  => 'skipped',
 					'error'   => 'invalid_bd_phone',
+					'reason'  => $is_intl
+						? __( 'International phone numbers are not supported by Bangladeshi SMS gateways.', 'royal-lead-manager' )
+						: __( 'Invalid Bangladeshi mobile number.', 'royal-lead-manager' ),
 				);
 				continue;
 			}
@@ -851,13 +876,29 @@ class RLM_API {
 			$raw_str    = is_scalar( $raw_phone ) ? trim( sanitize_text_field( (string) $raw_phone ) ) : '';
 			$normalized = RLM_Helpers::normalize_phone( $raw_str );
 
+			if ( '' === $raw_str || '' === $normalized ) {
+				$recipient_count++;
+				$skipped_results[] = array(
+					'phone'   => null,
+					'lead_id' => null,
+					'status'  => 'skipped',
+					'error'   => 'no_phone',
+					'reason'  => __( 'Phone number is empty.', 'royal-lead-manager' ),
+				);
+				continue;
+			}
+
 			if ( ! RLM_Helpers::is_valid_bd_phone( $normalized ) ) {
 				$recipient_count++;
+				$is_intl           = RLM_Helpers::is_valid_e164_phone( $normalized );
 				$skipped_results[] = array(
 					'phone'   => $raw_str,
 					'lead_id' => null,
 					'status'  => 'skipped',
 					'error'   => 'invalid_bd_phone',
+					'reason'  => $is_intl
+						? __( 'International phone numbers are not supported by Bangladeshi SMS gateways.', 'royal-lead-manager' )
+						: __( 'Invalid Bangladeshi mobile number.', 'royal-lead-manager' ),
 				);
 				continue;
 			}

@@ -80,14 +80,20 @@ class RLM_Reminders {
 		} else {
 			echo '<ul style="margin:0 0 10px;padding:0;list-style:none;">';
 			foreach ( $due['items'] as $lead ) {
-				$overdue = ( ! empty( $lead['next_followup'] ) && $lead['next_followup'] < $today );
-				$url     = RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $lead['id'] ) );
-				$wa_url  = RLM_Helpers::build_whatsapp_url( $lead['phone'] );
+				$overdue   = ( ! empty( $lead['next_followup'] ) && $lead['next_followup'] < $today );
+				$url       = RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $lead['id'] ) );
+				$has_phone = '' !== trim( (string) $lead['phone'] );
+				$wa_url    = $has_phone ? RLM_Helpers::build_whatsapp_url( $lead['phone'] ) : '';
+				$contact   = $has_phone ? $lead['phone'] : ( ! empty( $lead['email'] ) ? $lead['email'] : ( ! empty( $lead['website'] ) ? $lead['website'] : '—' ) );
 				echo '<li style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9;">';
-				echo '<div><a href="' . esc_url( $url ) . '"><strong>' . esc_html( $lead['name'] ) . '</strong></a><div style="font-size:12px;color:#64748b;">' . esc_html( $lead['phone'] ) . ' &middot; ' . esc_html( $lead['next_followup'] ) . '</div></div>';
+				echo '<div><a href="' . esc_url( $url ) . '"><strong>' . esc_html( $lead['name'] ) . '</strong></a><div style="font-size:12px;color:#64748b;">' . esc_html( $contact ) . ' &middot; ' . esc_html( $lead['next_followup'] ) . '</div></div>';
 				echo '<div style="display:flex;gap:6px;align-items:center;">';
 				echo '<span style="font-size:11px;padding:2px 6px;border-radius:10px;background:' . ( $overdue ? '#ffe4e6;color:#be123c;' : '#fef3c7;color:#b45309;' ) . '">' . esc_html( $overdue ? __( 'Overdue', 'royal-lead-manager' ) : __( 'Today', 'royal-lead-manager' ) ) . '</span>';
-				echo '<a href="' . esc_url( $wa_url ) . '" target="_blank" rel="noopener noreferrer" class="button button-small">' . esc_html__( 'WhatsApp', 'royal-lead-manager' ) . '</a>';
+				if ( '' !== $wa_url ) {
+					echo '<a href="' . esc_url( $wa_url ) . '" target="_blank" rel="noopener noreferrer" class="button button-small">' . esc_html__( 'WhatsApp', 'royal-lead-manager' ) . '</a>';
+				} elseif ( ! empty( $lead['contact_form_url'] ) ) {
+					echo '<a href="' . esc_url( $lead['contact_form_url'] ) . '" target="_blank" rel="noopener noreferrer" class="button button-small">' . esc_html__( 'Form', 'royal-lead-manager' ) . '</a>';
+				}
 				echo '</div></li>';
 			}
 			echo '</ul>';
@@ -160,11 +166,12 @@ class RLM_Reminders {
 			);
 			foreach ( $leads as $lead ) {
 				$status_lbl = ( ! empty( $lead['next_followup'] ) && $lead['next_followup'] < $today ) ? __( 'OVERDUE', 'royal-lead-manager' ) : __( 'TODAY', 'royal-lead-manager' );
+				$contact    = '' !== trim( (string) $lead['phone'] ) ? $lead['phone'] : ( ! empty( $lead['contact_form_url'] ) ? $lead['contact_form_url'] : ( ! empty( $lead['website'] ) ? $lead['website'] : ( ! empty( $lead['email'] ) ? $lead['email'] : '—' ) ) );
 				$lines[]    = sprintf(
 					'[%s] %s — %s (%s) — %s',
 					$status_lbl,
 					$lead['name'],
-					$lead['phone'],
+					$contact,
 					$lead['next_followup'],
 					RLM_Helpers::admin_url( 'leads', array( 'action' => 'view', 'id' => $lead['id'] ) )
 				);

@@ -132,12 +132,50 @@ class RLM_Campaigns {
 					if ( 'email' === $channel && ( empty( $lead['email'] ) || ! is_email( $lead['email'] ) ) ) {
 						return false;
 					}
-					if ( 'sms' === $channel && ! RLM_Helpers::is_valid_bd_phone( RLM_Helpers::normalize_phone( $lead['phone'] ) ) ) {
-						return false;
+					if ( 'sms' === $channel ) {
+						$raw_phone = isset( $lead['phone'] ) ? trim( (string) $lead['phone'] ) : '';
+						if ( '' === $raw_phone || ! RLM_Helpers::is_valid_bd_phone( RLM_Helpers::normalize_phone( $raw_phone ) ) ) {
+							return false;
+						}
 					}
 					return true;
 				}
 			)
+		);
+	}
+
+	/**
+	 * Count opted-in leads matching a segment that are skipped for SMS due to missing or non-BD phone.
+	 *
+	 * @param array $segment Filter array (type, product, status, area).
+	 * @return array{no_phone:int,non_bd_phone:int,total:int}
+	 */
+	public static function count_sms_skipped_leads( $segment ) {
+		$query_args = array(
+			'type'            => isset( $segment['type'] ) ? sanitize_key( $segment['type'] ) : '',
+			'product'         => isset( $segment['product'] ) ? sanitize_text_field( $segment['product'] ) : '',
+			'status'          => isset( $segment['status'] ) ? sanitize_key( $segment['status'] ) : '',
+			'area'            => isset( $segment['area'] ) ? sanitize_text_field( $segment['area'] ) : '',
+			'exclude_blocked' => true,
+			'no_limit'        => true,
+		);
+		$res        = RLM_Leads::query( $query_args );
+		$no_phone   = 0;
+		$non_bd     = 0;
+
+		foreach ( $res['items'] as $lead ) {
+			$raw_phone = isset( $lead['phone'] ) ? trim( (string) $lead['phone'] ) : '';
+			if ( '' === $raw_phone ) {
+				$no_phone++;
+			} elseif ( ! RLM_Helpers::is_valid_bd_phone( RLM_Helpers::normalize_phone( $raw_phone ) ) ) {
+				$non_bd++;
+			}
+		}
+
+		return array(
+			'no_phone'     => $no_phone,
+			'non_bd_phone' => $non_bd,
+			'total'        => $no_phone + $non_bd,
 		);
 	}
 
@@ -287,6 +325,7 @@ class RLM_Campaigns {
 			'sent'    => 0,
 			'failed'  => 0,
 			'bounced' => 0,
+			'skipped' => 0,
 		);
 		foreach ( (array) $rows as $r ) {
 			if ( isset( $counts[ $r['status'] ] ) ) {
@@ -342,6 +381,7 @@ class RLM_Campaigns {
 			'sent'         => 0,
 			'failed'       => 0,
 			'bounced'      => 0,
+			'skipped'      => 0,
 			'unsubscribed' => 0,
 		);
 
@@ -747,6 +787,17 @@ class RLM_Campaigns {
 		$intl_phone = RLM_Helpers::phone_to_international( $phone );
 		$message    = trim( (string) $message );
 		$is_unicode = (bool) preg_match( '/[^\x00-\x7F]/', $message );
+
+		if ( '' === trim( (string) $phone ) || '' === $local ) {
+			return array(
+				'ok'           => false,
+				'skipped'      => true,
+				'error'        => __( 'no_phone: Lead has no phone number.', 'royal-lead-manager' ),
+				'response'     => '',
+				'gateway_id'   => '',
+				'gateway_name' => $gw_name,
+			);
+		}
 
 		// Provider: Alpha SMS (sms.net.bd)
 		if ( 'alpha' === $provider ) {

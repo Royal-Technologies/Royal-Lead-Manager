@@ -22,6 +22,32 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.30.1',
+				'date'    => '2026-12-30',
+				'changes' => array(
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Made the lead phone field optional, added international E.164 phone validation (+countrycode, 7-15 digits) alongside Bangladeshi numbers, required website or email when phone is empty, and deduplicated phone-less leads by normalized website domain (HTTP 409).', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added 9 new lead fields across the database (DB v1.3.0), REST API (create/patch/list/filters), admin drawer/detail views, CSV/Excel import-export, and backup/restore: country, contact_form_url, segment, priority_tier, icp_score, buying_signal, relevant_offer, outreach_channel (whatsapp, sms, email, web_form, phone), and confirmation_evidence.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Isolated daily WhatsApp batches to Bangladeshi mobile leads (excluding international, phone-less, and web_form leads), added a dedicated International / Web Form follow-up list with Country filter, and added Country and Outreach Channel filter dropdowns on Leads (plus fixed export button alignment).', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Feature',
+						'text' => __( 'Added Leads by Country and Leads by Outreach Channel breakdown charts to the Dashboard and /rlm/v1/stats.', 'royal-lead-manager' ),
+					),
+					array(
+						'type' => 'Security',
+						'text' => __( 'Hardened SMS and WhatsApp sending so leads without a phone number (or non-Bangladeshi numbers for BD SMS gateways) are automatically excluded and reported as skipped with a reason in API/batch responses and queue logs.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.30',
 				'date'    => '2026-12-30',
 				'changes' => array(
