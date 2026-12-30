@@ -20,7 +20,7 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 * CSV upload with column mapping & Google Sheets published CSV URL import.
 * Optional Bulk Email (WP-Cron throttle, signed unsubscribe link, 3-fail auto-exclude).
 * Optional Bulk SMS (eSMS-compatible drivers: Alpha SMS, MimSMS, BDWebs, GreenWeb, SMSQ, Generic HTTP API) with Bangla 70-char part counter.
-* REST API (rlm/v1) with HMAC-hashed X-RLM-Key authentication and rate limiting.
+* REST API (rlm/v1) with multiple named HMAC-hashed X-RLM-Key keys (individual rename/revoke), per-key last-used tracking, and rate limiting.
 * Modern responsive UI with local DataTables, local SweetAlert2, instant tab switching, and GitHub auto-updates.
 
 == Changelog ==

@@ -116,7 +116,7 @@ Activate **Royal Lead Manager** inside WordPress Admin → **Plugins**.
 
 ## REST API Documentation (`rlm/v1`)
 
-Generate your API key in **Lead Manager → Settings → REST API**. The key is displayed once and stored using HMAC-SHA256 hashing.
+Generate named API keys in **Lead Manager → Settings → REST API**. You can create multiple active keys (one per person, script, or app), rename any key, and revoke individual keys anytime without affecting others. Each key is displayed once upon creation with a one-click Copy button and stored using HMAC-SHA256 hashing. Any previously generated single API key is automatically preserved as a `Legacy API Key` (click **Rename** to label it). Last-used timestamps are tracked per key (throttled every 5 minutes).
 
 **Base URL:**
 ```
@@ -193,6 +193,12 @@ All UI labels, messages, and notices are written in English and wrapped in gette
 ## Changelog
 
 *Multiple releases published on the same calendar day (e.g. `26.12.24`, `26.12.24.1`) are grouped together under one day.*
+
+### December 30, 2026 (`26.12.30.3`, `26.12.30.2`, `26.12.30.1`, `26.12.30`)
+- **Feature:** Added support for multiple named REST API keys with individual Rename and Revoke actions, one-click key copy, throttled per-key last-used tracking, and seamless preservation of any existing single API key as a `Legacy API Key`.
+- **Improvement:** Made the Area filter and Add/Edit Lead drawer area suggestions dependent on the selected Country, placed Country and Area side-by-side, and reset/disabled Area when a country has no matching areas.
+- **Feature:** Made lead phone optional with international E.164 support alongside BD numbers, required website or email when phone is empty, added 9 new lead fields (DB v1.3.0), isolated daily WhatsApp batches to BD mobile leads, added International / Web Form follow-ups and Country/Channel charts, and skipped phone-less / non-BD numbers during SMS/WhatsApp sending.
+- **Fix:** Tightened desktop navigation tab spacing and overflow scrollbar styling so all tabs fit cleanly on one line.
 
 ### December 25, 2026 (`26.12.25.1`, `26.12.25`)
 - **Security:** Added per-IP failed auth throttling, non-local HTTPS enforcement (`rlm_api_require_https` filter), and `POST /rlm/v1/batch` (legacy `GET` deprecated).
