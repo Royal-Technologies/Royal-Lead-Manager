@@ -4,7 +4,7 @@ Tags: leads, crm, whatsapp, email campaign, sms, bangladesh
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 26.12.30.1
+Stable tag: 26.12.30.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,8 @@ Royal Lead Manager helps small businesses in Bangladesh collect leads (schools, 
 
 == Changelog ==
 
-= December 30, 2026 (26.12.30.1, 26.12.30) =
+= December 30, 2026 (26.12.30.2, 26.12.30.1, 26.12.30) =
+* Improvement: Made the Area filter and Add/Edit Lead drawer area suggestions dependent on the selected Country, placed Country and Area side-by-side (Country first), and automatically reset or disable Area when a country has no matching areas.
 * Feature: Made lead phone optional with international E.164 support (+countrycode, 7-15 digits) alongside BD numbers, required website or email when phone is empty, and deduplicated phone-less leads by normalized website domain (HTTP 409).
 * Feature: Added 9 new lead fields across DB (v1.3.0), REST API (create/patch/list/filters), admin UI, import/export, and backup/restore: country, contact_form_url, segment, priority_tier, icp_score, buying_signal, relevant_offer, outreach_channel, and confirmation_evidence.
 * Feature: Isolated daily WhatsApp batches to BD mobile leads (excluding international, phone-less, and web_form leads), added an International / Web Form follow-up list with Country filter, and added Country and Outreach Channel filters on Leads.

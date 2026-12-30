@@ -22,6 +22,16 @@ class RLM_Changelog {
 	public static function entries() {
 		return array(
 			array(
+				'version' => '26.12.30.2',
+				'date'    => '2026-12-30',
+				'changes' => array(
+					array(
+						'type' => 'Improvement',
+						'text' => __( 'Made the Area filter and Add/Edit Lead drawer area suggestions dependent on the selected Country, placed Country and Area side-by-side (Country first), and automatically reset or disable Area when a country has no matching areas.', 'royal-lead-manager' ),
+					),
+				),
+			),
+			array(
 				'version' => '26.12.30.1',
 				'date'    => '2026-12-30',
 				'changes' => array(

@@ -18,6 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $rlm_statuses      = RLM_Settings::get_statuses();
 $rlm_types         = RLM_Settings::get_lead_types();
 $countries         = isset( $countries ) && is_array( $countries ) ? $countries : array();
+$areas_by_country  = isset( $areas_by_country ) && is_array( $areas_by_country ) ? $areas_by_country : array();
 $outreach_channels = isset( $outreach_channels ) && is_array( $outreach_channels ) ? $outreach_channels : RLM_Helpers::get_outreach_channels();
 $auto_open_drawer  = isset( $auto_open_drawer ) ? $auto_open_drawer : '';
 $auto_lead_id      = isset( $auto_lead_id ) ? (int) $auto_lead_id : 0;
@@ -36,6 +37,12 @@ $selected_country = isset( $filters['country'] ) ? trim( (string) $filters['coun
 if ( '' !== $selected_country && ! isset( $country_seen[ strtolower( $selected_country ) ] ) ) {
 	$country_options[] = $selected_country;
 }
+$selected_country_key = strtolower( $selected_country );
+$area_options         = '' === $selected_country_key
+	? array_values( $areas )
+	: ( isset( $areas_by_country[ $selected_country_key ] ) ? $areas_by_country[ $selected_country_key ] : array() );
+$area_disabled        = ( '' !== $selected_country_key && empty( $area_options ) );
+$selected_area        = isset( $filters['area'] ) ? trim( (string) $filters['area'] ) : '';
 $export_args       = array(
 	'rlm_export'       => 'csv',
 	's'                => $filters['search'],
@@ -62,7 +69,13 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 <?php endif; ?>
 
 <section class="rlm-card">
-	<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="rlm-filter-bar">
+	<form
+		method="get"
+		action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>"
+		class="rlm-filter-bar"
+		data-all-areas="<?php echo esc_attr( wp_json_encode( array_values( $areas ) ) ); ?>"
+		data-areas-by-country="<?php echo esc_attr( wp_json_encode( (object) $areas_by_country ) ); ?>"
+	>
 		<input type="hidden" name="page" value="rlm-leads" />
 		<input type="search" name="s" value="<?php echo esc_attr( $filters['search'] ); ?>" placeholder="<?php esc_attr_e( 'Search name, phone, email, website, country...', 'royal-lead-manager' ); ?>" class="rlm-input" />
 		<select name="type" class="rlm-select">
@@ -83,23 +96,27 @@ $export_xlsx_url  = wp_nonce_url( add_query_arg( array_merge( $export_args, arra
 				<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $filters['status'], $slug ); ?>><?php echo esc_html( $label ); ?></option>
 			<?php endforeach; ?>
 		</select>
+		<select name="country" class="rlm-select" data-rlm-country-filter>
+			<option value=""><?php esc_html_e( 'All Countries', 'royal-lead-manager' ); ?></option>
+			<?php foreach ( $country_options as $ctry ) : ?>
+				<option value="<?php echo esc_attr( $ctry ); ?>" <?php selected( $selected_country_key, strtolower( $ctry ) ); ?>><?php echo esc_html( $ctry ); ?></option>
+			<?php endforeach; ?>
+		</select>
+		<select name="area" class="rlm-select" data-rlm-area-filter <?php disabled( $area_disabled ); ?>>
+			<?php if ( $area_disabled ) : ?>
+				<option value=""><?php esc_html_e( 'No areas for this country', 'royal-lead-manager' ); ?></option>
+			<?php else : ?>
+				<option value=""><?php esc_html_e( 'All Areas', 'royal-lead-manager' ); ?></option>
+				<?php foreach ( $area_options as $area ) : ?>
+					<option value="<?php echo esc_attr( $area ); ?>" <?php selected( strtolower( $selected_area ), strtolower( $area ) ); ?>><?php echo esc_html( $area ); ?></option>
+				<?php endforeach; ?>
+			<?php endif; ?>
+		</select>
 		<select name="whatsapp_status" class="rlm-select">
 			<option value=""><?php esc_html_e( 'Any WhatsApp', 'royal-lead-manager' ); ?></option>
 			<option value="yes" <?php selected( $filters['whatsapp_status'], 'yes' ); ?>><?php esc_html_e( 'WhatsApp: Yes', 'royal-lead-manager' ); ?></option>
 			<option value="no" <?php selected( $filters['whatsapp_status'], 'no' ); ?>><?php esc_html_e( 'WhatsApp: No', 'royal-lead-manager' ); ?></option>
 			<option value="unknown" <?php selected( $filters['whatsapp_status'], 'unknown' ); ?>><?php esc_html_e( 'WhatsApp: Unknown', 'royal-lead-manager' ); ?></option>
-		</select>
-		<select name="area" class="rlm-select">
-			<option value=""><?php esc_html_e( 'All Areas', 'royal-lead-manager' ); ?></option>
-			<?php foreach ( $areas as $area ) : ?>
-				<option value="<?php echo esc_attr( $area ); ?>" <?php selected( $filters['area'], $area ); ?>><?php echo esc_html( $area ); ?></option>
-			<?php endforeach; ?>
-		</select>
-		<select name="country" class="rlm-select">
-			<option value=""><?php esc_html_e( 'All Countries', 'royal-lead-manager' ); ?></option>
-			<?php foreach ( $country_options as $ctry ) : ?>
-				<option value="<?php echo esc_attr( $ctry ); ?>" <?php selected( strtolower( $selected_country ), strtolower( $ctry ) ); ?>><?php echo esc_html( $ctry ); ?></option>
-			<?php endforeach; ?>
 		</select>
 		<select name="outreach_channel" class="rlm-select">
 			<option value=""><?php esc_html_e( 'All Channels', 'royal-lead-manager' ); ?></option>

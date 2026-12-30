@@ -824,6 +824,55 @@ class RLM_Leads {
 	}
 
 	/**
+	 * Return distinct non-empty areas grouped by lowercase trimmed country.
+	 * Matches RLM_Leads::query()'s exact country filter (LOWER(TRIM(country))).
+	 *
+	 * @return array<string,string[]>
+	 */
+	public static function areas_by_country() {
+		global $wpdb;
+		$table = RLM_DB::table( 'leads' );
+		$rows  = $wpdb->get_results(
+			"SELECT LOWER(TRIM(country)) AS c_key, TRIM(area) AS area_val
+			 FROM {$table}
+			 WHERE TRIM(area) != ''
+			 GROUP BY c_key, area_val
+			 ORDER BY area_val ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		$map = array();
+		foreach ( (array) $rows as $row ) {
+			$c_key = isset( $row['c_key'] ) ? (string) $row['c_key'] : '';
+			$area  = isset( $row['area_val'] ) ? (string) $row['area_val'] : '';
+			if ( '' === $area ) {
+				continue;
+			}
+			if ( ! isset( $map[ $c_key ] ) ) {
+				$map[ $c_key ] = array();
+			}
+			if ( ! in_array( $area, $map[ $c_key ], true ) ) {
+				$map[ $c_key ][] = $area;
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * Return distinct areas for a specific country, or all areas when country is empty.
+	 *
+	 * @param string $country Country filter string.
+	 * @return string[]
+	 */
+	public static function areas_for_country( $country = '' ) {
+		$key = strtolower( trim( (string) $country ) );
+		if ( '' === $key ) {
+			return self::distinct_values( 'area' );
+		}
+		$map = self::areas_by_country();
+		return isset( $map[ $key ] ) ? $map[ $key ] : array();
+	}
+
+	/**
 	 * Add an activity log entry for a lead.
 	 *
 	 * @param int    $lead_id Lead ID.

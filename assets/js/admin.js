@@ -247,6 +247,7 @@
 		$('#rlm-lead-drawer-loading').hide();
 		$('#rlm-lead-drawer-fields').show();
 		$('#rlm-lead-submit-btn').prop('disabled', false);
+		syncLeadDrawerAreaSuggestions();
 	}
 
 	function openAddLeadDrawer() {
@@ -297,7 +298,87 @@
 			}
 		}
 		$('#rlm-opt-out').prop('checked', parseInt(lead.opt_out, 10) === 1);
+		syncLeadDrawerAreaSuggestions();
 	}
+
+	function parseJsonAttr($el, attrName, fallback) {
+		var raw = $el.length ? $el.attr(attrName) : '';
+		if (!raw) return fallback;
+		try {
+			var parsed = JSON.parse(raw);
+			return parsed && typeof parsed === 'object' ? parsed : fallback;
+		} catch (e) {
+			return fallback;
+		}
+	}
+
+	function getAreaMap($scope) {
+		var $form = ($scope && $scope.length) ? $scope.closest('form') : $('form.rlm-filter-bar[data-areas-by-country]').first();
+		var allAreas = parseJsonAttr($form, 'data-all-areas', null);
+		var byCountry = parseJsonAttr($form, 'data-areas-by-country', null);
+		if (!Array.isArray(allAreas)) {
+			allAreas = Array.isArray(data.allAreas) ? data.allAreas : [];
+		}
+		if (!byCountry || typeof byCountry !== 'object' || Array.isArray(byCountry)) {
+			byCountry = (data.areasByCountry && typeof data.areasByCountry === 'object') ? data.areasByCountry : {};
+		}
+		return { allAreas: allAreas, byCountry: byCountry };
+	}
+
+	function syncDependentAreaFilter($countrySel) {
+		if (!$countrySel || !$countrySel.length) return;
+		var $form = $countrySel.closest('form');
+		var $areaSel = $form.find('[data-rlm-area-filter]');
+		if (!$areaSel.length) return;
+
+		var maps = getAreaMap($countrySel);
+		var countryKey = $.trim($countrySel.val() || '').toLowerCase();
+		var prevArea = $.trim($areaSel.val() || '');
+		var prevLower = prevArea.toLowerCase();
+		var options = countryKey === ''
+			? maps.allAreas
+			: (Array.isArray(maps.byCountry[countryKey]) ? maps.byCountry[countryKey] : []);
+
+		$areaSel.empty();
+		if (countryKey !== '' && options.length === 0) {
+			$('<option>', { value: '', text: i18n.noAreasForCountry || 'No areas for this country' }).appendTo($areaSel);
+			$areaSel.prop('disabled', true);
+			return;
+		}
+
+		$areaSel.prop('disabled', false);
+		$('<option>', { value: '', text: i18n.allAreas || 'All Areas' }).appendTo($areaSel);
+		var matched = '';
+		options.forEach(function (areaName) {
+			$('<option>', { value: areaName, text: areaName }).appendTo($areaSel);
+			if (prevLower && areaName.toLowerCase() === prevLower) {
+				matched = areaName;
+			}
+		});
+		$areaSel.val(matched);
+	}
+
+	function syncLeadDrawerAreaSuggestions() {
+		var $list = $('#rlm-area-suggestions');
+		if (!$list.length) return;
+		var maps = getAreaMap($('form.rlm-filter-bar[data-areas-by-country]').first());
+		var countryKey = $.trim($('#rlm-country').val() || '').toLowerCase();
+		var options = countryKey === ''
+			? maps.allAreas
+			: (Array.isArray(maps.byCountry[countryKey]) ? maps.byCountry[countryKey] : []);
+		$list.empty();
+		options.forEach(function (areaName) {
+			$('<option>', { value: areaName }).appendTo($list);
+		});
+	}
+
+	$(document).on('change', '[data-rlm-country-filter]', function () {
+		syncDependentAreaFilter($(this));
+	});
+
+	$(document).on('input change', '#rlm-country', function () {
+		syncLeadDrawerAreaSuggestions();
+	});
 
 	function openEditLeadDrawer(leadId) {
 		resetLeadDrawer();

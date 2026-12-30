@@ -66,11 +66,6 @@ $rlm_channels = RLM_Helpers::get_outreach_channels();
 					</div>
 
 					<div class="rlm-field">
-						<label for="rlm-area"><?php esc_html_e( 'Area / Thana / District', 'royal-lead-manager' ); ?></label>
-						<input type="text" id="rlm-area" name="area" value="" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. Mirpur, Dhaka', 'royal-lead-manager' ); ?>" />
-					</div>
-
-					<div class="rlm-field">
 						<label for="rlm-country"><?php esc_html_e( 'Country', 'royal-lead-manager' ); ?></label>
 						<input type="text" id="rlm-country" name="country" list="rlm-country-suggestions" value="" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. Bangladesh, USA, UK', 'royal-lead-manager' ); ?>" />
 						<datalist id="rlm-country-suggestions">
@@ -80,6 +75,12 @@ $rlm_channels = RLM_Helpers::get_outreach_channels();
 							<option value="Canada"></option>
 							<option value="Australia"></option>
 						</datalist>
+					</div>
+
+					<div class="rlm-field">
+						<label for="rlm-area"><?php esc_html_e( 'Area / Thana / District', 'royal-lead-manager' ); ?></label>
+						<input type="text" id="rlm-area" name="area" list="rlm-area-suggestions" value="" class="rlm-input" placeholder="<?php esc_attr_e( 'e.g. Mirpur, Dhaka', 'royal-lead-manager' ); ?>" />
+						<datalist id="rlm-area-suggestions"></datalist>
 					</div>
 
 					<div class="rlm-field">
